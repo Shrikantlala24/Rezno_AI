@@ -1,0 +1,117 @@
+export type Role = "user" | "assistant";
+export type ScreenStatus = "unreviewed" | "keep" | "maybe" | "skip";
+export type Intent = "new_search" | "follow_up_grounded" | "follow_up_general";
+export type ResponseLength = "brief" | "standard" | "detailed";
+export type SearchStatus = "success" | "partial_results" | "no_results" | "search_error";
+export type TabKey = "papers" | "graph" | "compare";
+
+export interface Claim {
+  claim: string;
+  arxiv_id: string;
+  supporting_sentence: string;
+}
+
+export interface Source {
+  id: string;
+  title: string;
+  url: string;
+}
+
+/** A tool call the agent wants to make and is waiting for consent on. */
+export interface Approval {
+  tool: string;
+  provider: string;
+  query: string;
+  status: "pending" | "approved" | "denied";
+}
+
+/** What the agent did to produce an answer, kept so the trace can be reopened. */
+export interface Trace {
+  steps: string[];
+  seconds: number;
+}
+
+export interface Message {
+  id: string;
+  role: Role;
+  content: string;
+  intent?: Intent;
+  is_unsourced?: boolean;
+  is_fallback?: boolean;
+  is_error?: boolean;
+  claims: Claim[];
+  sources?: Source[];
+  approval?: Approval;
+  trace?: Trace;
+}
+
+export interface Paper {
+  arxiv_id: string;
+  title: string;
+  authors: string[];
+  author_line: string;
+  summary: string;
+  published: string;
+  pdf_url: string;
+  abs_url: string;
+  primary_category: string;
+  relevance_score: number;
+  status: ScreenStatus;
+  note: string;
+}
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  type: "paper" | "concept";
+  pdf_url: string;
+  abs_url: string;
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  type: "MENTIONS" | "SIMILAR_TO";
+}
+
+export interface Run {
+  id: string;
+  query: string;
+  timestamp: string;
+  search_status: SearchStatus;
+  search_error: string;
+  papers: Paper[];
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  concepts: string[];
+  citation_ids: string[];
+}
+
+export interface CitationEntry {
+  kind: "reference" | "citing";
+  title: string;
+  year: string;
+  authors: string;
+  arxiv_id: string;
+}
+
+export interface Settings {
+  per_query: number;
+  top_k: number;
+  num_queries: number;
+  response_length: ResponseLength;
+  /** Remember consent for live web search so the agent stops asking. */
+  allow_web: boolean;
+}
+
+export interface TurnResult {
+  intent: Intent;
+  content: string;
+  claims: Claim[];
+  is_unsourced: boolean;
+  is_fallback: boolean;
+  response_length: ResponseLength;
+  run: Run | null;
+  approval?: Omit<Approval, "status">;
+}

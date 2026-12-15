@@ -1,0 +1,20 @@
+[project]
+name = "rezno-backend"
+version = "0.2.0"
+description = "Rezno API — arXiv retrieval, ranking, synthesis, concept graph"
+requires-python = ">=3.11"
+dependencies = [
+    "arxiv",
+    "sentence-transformers",
+    "numpy",
+    "langchain",
+    "langchain-google-genai",
+    "langchain-anthropic",
+    "python-dotenv",
+    "pydantic",
+    "fastapi",
+    "uvicorn[standard]",
+]
+
+[dependency-groups]
+dev = ["black", "flake8", "pytest", "httpx"]

@@ -1,0 +1,11 @@
+# Rezno API runtime dependencies (pyproject.toml is the source of truth)
+arxiv
+sentence-transformers
+numpy
+langchain
+langchain-google-genai
+langchain-anthropic
+python-dotenv
+pydantic
+fastapi
+uvicorn[standard]

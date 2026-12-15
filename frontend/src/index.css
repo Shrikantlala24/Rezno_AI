@@ -1,0 +1,407 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Research Agent — token system (light default, .dark override) */
+
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --background: hsl(97 4% 100%);
+  --foreground: oklch(0.241 0.005 285.823);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.241 0.005 285.823);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.241 0.005 285.823);
+  --primary: oklch(0.31 0.006 285.885);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.31 0.006 285.885);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.652 0.016 285.938);
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.31 0.006 285.885);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.85 0.004 286.32);
+  --input: oklch(0.85 0.004 286.32);
+  --ring: oklch(0.605 0.015 286.067);
+
+  /* app-specific accents */
+  --graph-paper: #003c33;
+  --graph-concept: #5f7f70;
+  --graph-similar: #c6c7c4;
+  --graph-mentions: #d9dcd8;
+  --mark-coral: #ff7759;
+  --link: #1863dc;
+
+  --shadow-soft: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.06);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: oklch(0.985 0 0);
+  --card: #0f0f0f;
+  --card-foreground: oklch(0.985 0 0);
+  --popover: #000000;
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.92 0.004 286.32);
+  --primary-foreground: #0f0f0f;
+  --secondary: #111111;
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: #111111;
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --accent: #111111;
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.552 0.016 285.938);
+
+  --link: #6fa2ff;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.6);
+}
+
+/* beUI extension tokens, derived from Rezno's palette (see https://beui.dev/docs). */
+:root {
+  --border-strong: oklch(0.74 0.006 286);
+  --accent-fg: var(--accent-foreground);
+  --neon: oklch(80% 0.22 145);
+  --danger: var(--destructive);
+  --success: oklch(62% 0.14 160);
+  --warning: oklch(72% 0.16 70);
+  --glass-bg: rgb(255 255 255 / 0.55);
+  --glass-border: rgb(0 0 0 / 0.08);
+  --glass-strong-bg: rgb(255 255 255 / 0.7);
+  --glass-thin-bg: rgb(255 255 255 / 0.45);
+}
+
+.dark {
+  --border-strong: oklch(1 0 0 / 22%);
+  --success: oklch(72% 0.16 160);
+  --warning: oklch(78% 0.15 75);
+  --glass-bg: rgb(15 15 15 / 0.55);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-strong-bg: rgb(15 15 15 / 0.6);
+  --glass-thin-bg: rgb(0 0 0 / 0.45);
+}
+
+@theme inline {
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    --color-border: var(--border);
+    --color-border-strong: var(--border-strong);
+    --color-neon: var(--neon);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+}
+
+@theme {
+    --animate-marquee: marquee 30s linear infinite;
+    --animate-marquee-vertical: marquee-vertical 30s linear infinite;
+    --animate-shimmer: shimmer 2.5s linear infinite;
+
+    @keyframes marquee {
+        from { transform: translateX(0); }
+        to { transform: translateX(calc(-100% - var(--gap, 1rem))); }
+    }
+    @keyframes marquee-vertical {
+        from { transform: translateY(0); }
+        to { transform: translateY(calc(-100% - var(--gap, 1rem))); }
+    }
+    @keyframes shimmer {
+        from { background-position: 200% 0; }
+        to { background-position: -200% 0; }
+    }
+}
+
+@layer utilities {
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { scrollbar-width: none; }
+
+    .mask-radial-fade {
+        mask-image: radial-gradient(ellipse at center, black 40%, transparent 75%);
+    }
+    .mask-b-fade {
+        mask-image: linear-gradient(to bottom, black 60%, transparent);
+    }
+
+    .glass {
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px) saturate(160%);
+        border: 1px solid var(--glass-border);
+        box-shadow:
+            0 1px 0 0 rgb(255 255 255 / 0.06) inset,
+            0 24px 60px -24px rgb(0 0 0 / 0.45);
+    }
+    .glass-strong {
+        background: var(--glass-strong-bg);
+        backdrop-filter: blur(16px);
+    }
+    .glass-thin {
+        background: var(--glass-thin-bg);
+        backdrop-filter: blur(12px);
+        border: 1px solid var(--glass-border);
+    }
+
+    .press {
+        transition: transform 120ms var(--ease-out);
+    }
+    .press:active {
+        transform: scale(0.97);
+    }
+}
+
+
+@font-face {
+  font-family: "GeistPixel";
+  src: url("/fonts/GeistPixel.woff2") format("woff2"),
+       url("/fonts/GeistPixel-Regular-VariableFont_ELSH.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+html,
+body,
+#root,
+button,
+input,
+textarea,
+select,
+p, h1, h2, h3, h4, h5, h6, span, div, a, li, label, code, pre {
+  font-family: "GeistPixel", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace !important;
+}
+
+* {
+  font-family: "GeistPixel", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace !important;
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* One scroller per region, thin and unobtrusive. */
+.ra-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent)
+    transparent;
+}
+
+.ra-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.ra-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ra-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
+  border-radius: 999px;
+}
+
+/* Faint dot grid used behind empty canvases (graph placeholder). */
+.ra-dotgrid {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in oklab, var(--foreground) 8%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 16px 16px;
+}
+
+@keyframes ra-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ra-fade-up {
+  animation: ra-fade-up 300ms ease-out both;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+
+/* Assistant markdown: dense, flat, token-driven. */
+.ra-md {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.75;
+}
+
+.ra-md p {
+  margin: 0 0 0.625rem;
+}
+
+.ra-md p:last-child {
+  margin-bottom: 0;
+}
+
+.ra-md h1,
+.ra-md h2,
+.ra-md h3 {
+  color: var(--foreground);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  margin: 0.875rem 0 0.5rem;
+}
+
+.ra-md h1 {
+  font-size: 1.25rem;
+}
+
+.ra-md h2 {
+  font-size: 1.125rem;
+}
+
+.ra-md h3 {
+  font-size: 1rem;
+}
+
+.ra-md ul,
+.ra-md ol {
+  margin: 0 0 0.75rem 1.125rem;
+  padding: 0;
+}
+
+.ra-md ul {
+  list-style: disc;
+}
+
+.ra-md ol {
+  list-style: decimal;
+}
+
+.ra-md li {
+  margin: 0.1875rem 0;
+}
+
+.ra-md a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+.ra-md a:hover {
+  text-decoration: underline;
+}
+
+.ra-md code {
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0 0.25rem;
+  font-size: 0.95em;
+}
+
+.ra-md pre {
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.75rem 0.875rem;
+  overflow-x: auto;
+  margin: 0 0 0.75rem;
+}
+
+.ra-md pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.ra-md blockquote {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--border);
+  color: var(--muted-foreground);
+}
+
+.ra-md table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.ra-md th,
+.ra-md td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.5rem 0.625rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.ra-md th {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+}
+
+/* Interaction polish */
+button,
+a,
+[role="tab"],
+[role="switch"],
+[role="slider"],
+summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Keep numbers from jittering as they change. */
+.tabular,
+[data-slot="animated-number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Honour the OS "reduce motion" preference: keep state changes, drop movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

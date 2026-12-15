@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#000000" id="theme-color" />
+    <link rel="icon" href="/favicon.ico" />
+    <title>Research Agent</title>
+    <script>
+      try {
+        if (localStorage.getItem("rezno-theme") === "dark")
+          document.documentElement.classList.add("dark");
+        document.getElementById("theme-color").content =
+          document.documentElement.classList.contains("dark") ? "#000000" : "#ffffff";
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
