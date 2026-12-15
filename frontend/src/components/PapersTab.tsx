@@ -231,6 +231,24 @@ function PaperRow({ paper, index }: { paper: Paper; index: number }) {
 export function PapersTab() {
   const run = useApp(selectCurrentRun);
   const download = useApp((s) => s.downloadBibtex);
+  const searching = useApp((s) => s.isThinking && s.stage >= 0);
+
+  if (searching && (!run || run.papers.length === 0)) {
+    return (
+      <div role="status" aria-busy="true" aria-label="Searching for papers" className="grid gap-2">
+        <p className="mb-2 text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
+          Finding and ranking papers…
+        </p>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div
+            key={i}
+            className="h-[52px] animate-pulse rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]"
+            style={{ animationDelay: `${i * 120}ms`, opacity: 1 - i * 0.12 }}
+          />
+        ))}
+      </div>
+    );
+  }
 
   if (!run || run.papers.length === 0) {
     return (

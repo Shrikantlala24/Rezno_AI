@@ -13,7 +13,6 @@ import { MessageBubble, MessageBubbleContent } from "@/components/agents/message
 import { StreamingResponse } from "@/components/agents/streaming-response";
 import { TodoList, type TodoItem } from "@/components/agents/todo-list";
 import { ToolApproval } from "@/components/agents/tool-approval";
-import { Collapsible, CollapsibleContent, CollapsibleIndicator, CollapsibleTrigger } from "@/components/motion/collapsible";
 import { ThinkingShimmer } from "@/components/agents/loading-states";
 import { CITATION_MARKER as MARKER, STAGES, useApp } from "../store";
 import type { Claim, Message } from "../types";
@@ -30,24 +29,36 @@ function withCitations(children: ReactNode, sources: CitationItem[], prefix: str
     let last = 0;
     for (const m of child.matchAll(MARKER)) {
       const ids = m[1].split(/\s*[,;]\s*/);
-      const known = ids.filter((id) => sources.some((s) => s.id === id));
-      if (!known.length) continue;
-      out.push(child.slice(last, m.index));
-      // Known papers become chips; ids outside the ranked set stay as muted plain text.
-      ids.forEach((id, i) => {
-        const index = sources.findIndex((s) => s.id === id) + 1;
-        out.push(
-          index ? (
-            <Citation key={`${m.index}-${id}`} citationId={id} index={index} idPrefix={prefix} />
-          ) : (
-            <span key={`${m.index}-${id}`} className="text-[var(--muted-foreground)]">
-              {id}
-            </span>
-          ),
-          i < ids.length - 1 ? " " : null,
-        );
-      });
-      last = m.index + m[0].length;
+      if (!ids.some((id) => sources.some((s) => s.id === id))) continue;
+      const end = m.index + m[0].length;
+      // Keep the last word before the marker and any punctuation after it in one
+      // unbreakable group, so a chip never wraps away from the sentence it supports.
+      const before = child.slice(last, m.index);
+      const word = before.match(/(\S+)\s*$/);
+      const punct = child.slice(end).match(/^[.,;:!?)]+/)?.[0] ?? "";
+      out.push(word ? before.slice(0, word.index) : before);
+      out.push(
+        <span key={`${m.index}-group`} className="whitespace-nowrap">
+          {word?.[1]}
+          <span className="ml-1">
+            {ids.map((id, i) => {
+              const index = sources.findIndex((s) => s.id === id) + 1;
+              return (
+                <Fragment key={id}>
+                  {index ? (
+                    <Citation citationId={id} index={index} idPrefix={prefix} />
+                  ) : (
+                    <span className="text-[var(--muted-foreground)]">{id}</span>
+                  )}
+                  {i < ids.length - 1 ? " " : null}
+                </Fragment>
+              );
+            })}
+          </span>
+          {punct && <span className="-ml-0.5">{punct}</span>}
+        </span>,
+      );
+      last = end + punct.length;
     }
     if (!out.length) return child;
     out.push(child.slice(last));
@@ -71,43 +82,17 @@ function Answer({ content, sources, prefix }: { content: string; sources: Citati
   );
 }
 
-function ClaimRow({ claim }: { claim: Claim }) {
+/** Supporting claims for one paper, shown under its row in the sources list. */
+function ClaimsFor({ claims }: { claims: Claim[] }) {
   return (
-    <div className="border-t border-[var(--border)] px-3 py-[10px] first:border-t-0">
-      <p className="text-sm font-semibold leading-snug text-[var(--foreground)]">{claim.claim}</p>
-      <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground)]">
-        <span className="text-[var(--foreground)]">{claim.arxiv_id}</span>
-        <span> · </span>
-        <span className="italic">“{claim.supporting_sentence}”</span>
-      </p>
-    </div>
-  );
-}
-
-function Evidence({ message }: { message: Message }) {
-  const open = useApp((s) => s.expandedEvidence.includes(message.id));
-  const toggle = useApp((s) => s.toggleEvidence);
-  const n = message.claims.length;
-  return (
-    <Collapsible
-      open={open}
-      onOpenChange={() => toggle(message.id)}
-      className="mt-3 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--secondary)]"
-    >
-      <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-[9px] text-xs uppercase tracking-[0.07em] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)]">
-        <CollapsibleIndicator className="grid size-3 place-items-center" />
-        <span>
-          Evidence · {n} supporting {n === 1 ? "claim" : "claims"}
-        </span>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div className="border-t border-[var(--border)]">
-          {message.claims.map((c, i) => (
-            <ClaimRow key={i} claim={c} />
-          ))}
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
+    <ul className="grid gap-2 border-l border-[var(--border)] pl-2.5">
+      {claims.map((c, i) => (
+        <li key={i} className="text-xs leading-relaxed">
+          <p className="text-[var(--foreground)]">{c.claim}</p>
+          <p className="mt-0.5 italic text-[var(--muted-foreground)]">“{c.supporting_sentence}”</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -184,6 +169,10 @@ function AssistantBody({ message }: { message: Message }) {
     domain: `arxiv.org · ${s.id}`,
     url: s.url,
     icon: <FileText className="size-3.5" />,
+    detail: (() => {
+      const mine = message.claims.filter((c) => c.arxiv_id === s.id);
+      return mine.length ? <ClaimsFor claims={mine} /> : undefined;
+    })(),
   }));
   const prefix = `src-${message.id}`;
 
@@ -205,9 +194,7 @@ function AssistantBody({ message }: { message: Message }) {
             ? "LIVE WEB SEARCH · ROUTER FALLBACK · NOT FROM RETRIEVED PAPERS"
             : "LIVE WEB SEARCH · NOT FROM RETRIEVED PAPERS"}
         </p>
-      ) : (
-        message.claims.length > 0 && <Evidence message={message} />
-      )}
+      ) : null}
     </>
   );
 }
@@ -235,10 +222,9 @@ function MessageRow({ message }: { message: Message }) {
   );
 }
 
-/** Live agent surface: what it is doing now, plus the fixed research plan. */
+/** Live agent surface: one line for what the agent is doing, and the plan when it is running a search. */
 function Thinking() {
   const label = useApp((s) => s.thinkingLabel);
-  const log = useApp((s) => s.progressLog);
   const stage = useApp((s) => s.stage);
   const since = useApp((s) => s.thinkingSince);
   const seconds = useElapsed(since, true);
@@ -255,20 +241,11 @@ function Thinking() {
         <Sparkles className="size-[13px]" />
       </MessageAvatar>
       <MessageContent>
-        <div className="flex w-full flex-col gap-2">
-          <AgentActivity
-            contentType="step"
-            status="working"
-            duration={seconds}
-            defaultOpen
-            activeLabel={<ThinkingShimmer>{label}</ThinkingShimmer>}
-            items={log.map((line, i) => ({
-              id: `${i}-${line}`,
-              type: "step",
-              label: line,
-              status: i === log.length - 1 ? "active" : "complete",
-            }))}
-          />
+        <div className="flex w-full flex-col gap-3" role="status" aria-live="polite">
+          <p className="flex items-baseline gap-2 text-sm">
+            <ThinkingShimmer>{label}</ThinkingShimmer>
+            <span className="text-xs tabular-nums text-[var(--muted-foreground)]">{seconds}s</span>
+          </p>
           {stage >= 0 && <TodoList title="Research plan" items={plan} defaultOpen />}
         </div>
       </MessageContent>

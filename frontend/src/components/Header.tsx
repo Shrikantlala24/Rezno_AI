@@ -18,6 +18,7 @@ function UsageMeter() {
       onCompact={runs > 3 ? () => freeUp(3) : undefined}
       formatTokens={(n) => String(Math.round(n))}
       align="end"
+      side="bottom"
       labels={{
         trigger: `Session usage: ${runs} of {limit} runs stored · ${messages} messages`,
         collapse: "Hide session usage",
