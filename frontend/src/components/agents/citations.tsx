@@ -39,6 +39,8 @@ export interface CitationItem {
    * child is sized to match the favicon; falsy values fall back to the favicon.
    */
   icon?: ReactNode;
+  /** Optional supporting text shown beneath the row, outside the link. */
+  detail?: ReactNode;
 }
 
 export interface CitationsProps {
@@ -228,7 +230,7 @@ function CitationRow({
   );
   const id = citationTargetId(idPrefix, citation.id);
 
-  return citation.url ? (
+  const row = citation.url ? (
     <a
       id={id}
       href={citation.url}
@@ -241,6 +243,13 @@ function CitationRow({
   ) : (
     <div id={id} className={className}>
       {content}
+    </div>
+  );
+  if (!citation.detail) return row;
+  return (
+    <div>
+      {row}
+      <div className="pb-2 pl-[30px] pr-1.5">{citation.detail}</div>
     </div>
   );
 }

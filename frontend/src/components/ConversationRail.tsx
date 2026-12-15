@@ -1,5 +1,4 @@
 import { ArrowRight, Search } from "lucide-react";
-import { Fragment } from "react";
 import { PromptInput } from "@/components/agents/prompt-input";
 import { MessageScroller } from "@/components/agents/message-scroller";
 import { useApp } from "../store";
@@ -11,10 +10,10 @@ const STEPS = ["retrieve", "rank", "synthesize", "map"];
 
 function RailHead() {
   return (
-    <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-[var(--border)] pb-3">
-      <span className="text-sm font-medium tracking-[-0.01em] text-[var(--foreground)]">
+    <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+      <h2 className="text-sm font-medium tracking-[-0.01em] text-[var(--foreground)]">
         Conversation
-      </span>
+      </h2>
       <span className="whitespace-nowrap text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
         grounded synthesis
       </span>
@@ -36,16 +35,18 @@ function EmptyState() {
           Ask a question. The agent generates search variants, retrieves and ranks papers,
           synthesizes the evidence, and maps the concepts around the result set.
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <ol className="flex flex-wrap items-center justify-center gap-x-1 gap-y-2" aria-label="Research steps">
           {STEPS.map((step, i) => (
-            <Fragment key={step}>
-              {i > 0 && <ArrowRight className="h-3 w-3 text-[var(--muted-foreground)]" />}
-              <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-[7px] text-xs uppercase tracking-[0.1em] text-[var(--foreground)]">
+            <li key={step} className="flex items-center gap-1">
+              <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-[10px] py-[6px] text-xs uppercase tracking-[0.08em] text-[var(--foreground)]">
                 {step}
               </span>
-            </Fragment>
+              {i < STEPS.length - 1 && (
+                <ArrowRight aria-hidden className="h-3 w-3 text-[var(--muted-foreground)]" />
+              )}
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </div>
   );
@@ -65,7 +66,7 @@ function Composer() {
   const stop = useApp((s) => s.stop);
 
   return (
-    <div className="shrink-0 pt-3 max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:bg-[var(--background)] max-[899px]:pb-2">
+    <div className="shrink-0 pt-4 max-[899px]:sticky max-[899px]:bottom-0 max-[899px]:bg-[var(--background)] max-[899px]:pb-2">
       <p className="mb-2 text-xs uppercase tracking-[0.1em] text-[var(--muted-foreground)]">
         Ask a research question
       </p>
@@ -95,19 +96,19 @@ export function ConversationRail() {
   const isThinking = useApp((s) => s.isThinking);
 
   return (
-    <section className="flex w-full min-w-0 flex-col min-[900px]:h-full min-[900px]:min-h-0 min-[900px]:w-[30%] min-[900px]:overflow-hidden">
+    <section className="flex w-full min-w-0 flex-col min-[900px]:h-full min-[900px]:min-h-0 min-[900px]:w-[30%]">
       <RailHead />
       {hasMessages || isThinking ? (
         <MessageScroller
           busy={isThinking}
           label="Research conversation"
           className="min-h-0 flex-1 max-[899px]:h-[60vh] max-[899px]:flex-none"
-          viewportClassName="ra-scroll pr-2"
+          viewportClassName="ra-scroll -mr-3 pr-3"
         >
           <MessageList />
         </MessageScroller>
       ) : (
-        <div className="ra-scroll min-h-0 flex-1 overflow-y-auto pr-2 max-[899px]:max-h-[60vh]">
+        <div className="ra-scroll -mr-3 min-h-0 flex-1 overflow-y-auto pr-3 max-[899px]:max-h-[60vh]">
           <EmptyState />
         </div>
       )}

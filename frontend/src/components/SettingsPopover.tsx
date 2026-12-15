@@ -10,8 +10,11 @@ import { selectCurrentRun, useApp } from "../store";
 import { cn, focusRing, iconBtn } from "../lib/ui";
 import type { ResponseLength } from "../types";
 
+// Stable reference: a fresh [] per store read would re-render forever when there is no run.
+const NO_IDS: string[] = [];
+
 const sectionLabel =
-  "mb-[10px] mt-4 text-xs uppercase tracking-[0.11em] text-[var(--muted-foreground)] first:mt-0";
+  "mb-[10px] mt-4 text-xs uppercase tracking-[0.11em] text-[var(--muted-foreground)]";
 const helpText = "mt-[6px] text-xs leading-relaxed text-[var(--muted-foreground)]";
 
 function Slider({
@@ -105,7 +108,7 @@ function StatTile({ label, value }: { label: string; value: number }) {
 function SessionSection() {
   const messageCount = useApp((s) => s.messages.length);
   const runCount = useApp((s) => s.runs.length);
-  const citationIds = useApp((s) => selectCurrentRun(s)?.citation_ids ?? []);
+  const citationIds = useApp((s) => selectCurrentRun(s)?.citation_ids ?? NO_IDS);
   const showIds = useApp((s) => s.showCitationIds);
   const toggleIds = useApp((s) => s.toggleCitationIds);
   const clearSession = useApp((s) => s.clearSession);
@@ -176,6 +179,19 @@ export function SettingsPopover() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  // Height left between the trigger and the bottom of the window, kept current while open.
+  const [room, setRoom] = useState(600);
+
+  useEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const r = trigger.current?.getBoundingClientRect();
+      if (r) setRoom(Math.max(240, window.innerHeight - r.bottom - 8 - 16));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -217,7 +233,7 @@ export function SettingsPopover() {
           aria-label="Research settings"
           className="absolute right-0 top-full z-40 mt-2 w-[390px] max-w-[calc(100vw-32px)] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--popover)] p-4 text-[var(--popover-foreground)] shadow-[var(--shadow-float)]"
         >
-          <div className="ra-scroll max-h-[min(78vh,760px)] w-full overflow-y-auto overscroll-contain">
+          <div className="ra-scroll w-full overflow-y-auto overscroll-contain" style={{ maxHeight: Math.min(room - 32, 760) }}>
             <p className="text-sm font-medium tracking-[-0.01em] text-[var(--foreground)]">
               Settings
             </p>

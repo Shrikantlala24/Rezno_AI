@@ -139,11 +139,11 @@ function TabBar() {
 export function WorkspaceRail() {
   const tab = useApp((s) => s.activeTab);
   return (
-    <section className="flex w-full min-w-0 flex-1 flex-col min-[900px]:h-full min-[900px]:min-h-0 min-[900px]:w-[70%] min-[900px]:overflow-hidden">
-      <div className="flex shrink-0 items-center justify-between gap-3 pb-3">
-        <span className="text-sm font-medium tracking-[-0.01em] text-[var(--foreground)]">
+    <section id="workspace" tabIndex={-1} className="flex w-full min-w-0 flex-1 flex-col outline-none min-[900px]:h-full min-[900px]:min-h-0 min-[900px]:w-[70%]">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-3 pb-3">
+        <h2 className="text-sm font-medium tracking-[-0.01em] text-[var(--foreground)]">
           Research workspace
-        </span>
+        </h2>
         <div className="flex items-center gap-3">
           <span className="hidden text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)] min-[640px]:block">
             papers · graph · comparison
@@ -153,7 +153,7 @@ export function WorkspaceRail() {
       </div>
       <RunStrip />
       <TabBar />
-      <div className="ra-scroll min-h-0 w-full flex-1 overflow-y-auto py-4 pr-2 max-[899px]:max-h-[60vh]">
+      <div className="ra-scroll -mr-3 min-h-0 flex-1 py-4 pr-3 min-[900px]:overflow-y-auto">
         {tab === "papers" && <PapersTab />}
         {tab === "graph" && (
           <Suspense fallback={null}>

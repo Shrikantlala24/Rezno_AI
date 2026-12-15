@@ -214,22 +214,14 @@ body {
 .ra-scroll {
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  /* The thumb only shows while the pointer is over the region. */
+  scrollbar-color: transparent transparent;
+}
+
+.ra-scroll:hover,
+.ra-scroll:focus-within {
   scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent)
     transparent;
-}
-
-.ra-scroll::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.ra-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.ra-scroll::-webkit-scrollbar-thumb {
-  background: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
-  border-radius: 999px;
 }
 
 /* Faint dot grid used behind empty canvases (graph placeholder). */
@@ -404,4 +396,24 @@ summary {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Tailwind v4 resets buttons to the default cursor; restore the pointer. */
+button:not(:disabled),
+[role="tab"],
+[role="switch"],
+[role="slider"],
+summary,
+label[for] {
+  cursor: pointer;
+}
+
+/* Citation chips are 16px wide; extend the hit area to the 24px WCAG minimum. */
+a[href^="#src-"] {
+  position: relative;
+}
+a[href^="#src-"]::after {
+  content: "";
+  position: absolute;
+  inset: -5px -4px;
 }

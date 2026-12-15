@@ -74,7 +74,6 @@ interface AppState {
   thinkingLabel: string;
   thinkingOpen: boolean;
   progressLog: string[];
-  expandedEvidence: string[];
   expandedPapers: string[];
   expandedCitations: string[];
   fetchingCitations: string[];
@@ -96,7 +95,6 @@ interface AppState {
   selectTab: (tab: TabKey) => void;
   selectRun: (id: string) => void;
   toggleThinking: () => void;
-  toggleEvidence: (id: string) => void;
   togglePaper: (id: string) => void;
   toggleCitations: (id: string) => void;
   toggleCitationIds: () => void;
@@ -136,7 +134,6 @@ export const useApp = create<AppState>()(
         thinkingLabel: "Thinking…",
         thinkingOpen: true,
         progressLog: [],
-        expandedEvidence: [],
         expandedPapers: [],
         expandedCitations: [],
         fetchingCitations: [],
@@ -205,7 +202,6 @@ export const useApp = create<AppState>()(
         selectRun: (selectedRunId) =>
           set({ selectedRunId, expandedPapers: [], expandedCitations: [] }),
         toggleThinking: () => set((s) => ({ thinkingOpen: !s.thinkingOpen })),
-        toggleEvidence: (id) => set((s) => ({ expandedEvidence: toggle(s.expandedEvidence, id) })),
         togglePaper: (id) => set((s) => ({ expandedPapers: toggle(s.expandedPapers, id) })),
         toggleCitations: (id) =>
           set((s) => ({ expandedCitations: toggle(s.expandedCitations, id) })),
@@ -307,7 +303,6 @@ export const useApp = create<AppState>()(
             runs: [],
             selectedRunId: "",
             progressLog: [],
-            expandedEvidence: [],
             expandedPapers: [],
             expandedCitations: [],
             citationsByPaper: {},
@@ -378,7 +373,12 @@ async function runTurn(
           useApp.setState((st) => ({
             progressLog: [...st.progressLog, line],
             thinkingLabel: line,
-            stage: Math.max(st.stage, stageOf(line)),
+            // The plan only applies to a new search; follow-ups never enter it.
+            stage: /^Route: new search/.test(line)
+              ? Math.max(st.stage, 0)
+              : st.stage >= 0
+                ? Math.max(st.stage, stageOf(line))
+                : st.stage,
           }));
         },
       },
