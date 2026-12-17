@@ -166,17 +166,44 @@ function PaperDetails({ paper }: { paper: Paper }) {
   );
 }
 
+/** Match score as a ruler: 20 ticks, a taller mark every fifth, filled up to the score. */
+function Ruler({ value }: { value: number }) {
+  const ticks = 20;
+  const filled = Math.round((Math.min(100, Math.max(0, value)) / 100) * ticks);
+  return (
+    <span aria-hidden className="flex h-3 flex-1 items-end gap-[2px]">
+      {Array.from({ length: ticks }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            "w-[3px] rounded-[1px]",
+            i % 5 === 4 ? "h-3" : "h-2",
+            i < filled ? "bg-[var(--foreground)]" : "bg-[var(--border)]",
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
 const GRID =
   "grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1.5fr)] gap-x-4 gap-y-3 max-[899px]:grid-cols-1";
 
 const linkCls =
   "-my-2 rounded-sm px-1 py-2 text-xs text-[var(--link)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
 
+/** Shorten at a word boundary and end with an ellipsis. */
+const clip = (text: string, max: number) => {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max * 0.6)).trimEnd()}…`;
+};
+
 /** The source's own TL;DR when it has one; otherwise the abstract's opening line, labelled as such. */
 const gistOf = (p: Paper): { label: string; text: string } =>
   p.tldr
     ? { label: "TL;DR", text: p.tldr }
-    : { label: "Opens with", text: (p.summary.split(/(?<=[.!?])\s/)[0] ?? p.summary).slice(0, 150) };
+    : { label: "Opens with", text: clip(p.summary.split(/(?<=[.!?])\s/)[0] ?? p.summary, 150) };
 
 function PaperTableRow({ paper, index }: { paper: Paper; index: number }) {
   const open = useApp((s) => s.expandedPapers.includes(paper.arxiv_id));
@@ -229,16 +256,14 @@ function PaperTableRow({ paper, index }: { paper: Paper; index: number }) {
           <div className="flex items-center gap-2">
             <span className="text-sm tabular-nums text-[var(--foreground)]">{match}%</span>
             <span className="text-xs text-[var(--muted-foreground)]">match</span>
-            <span aria-hidden className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
-              <span className="block h-full rounded-full bg-[var(--foreground)]" style={{ width: `${Math.min(100, match)}%` }} />
-            </span>
+            <Ruler value={match} />
             {paper.status !== "unreviewed" && (
               <AnimatedBadge status={badgeStatus[paper.status]} size="sm" showIcon>
                 {paper.status}
               </AnimatedBadge>
             )}
           </div>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]">
+          <p className="mt-2 text-[13px] leading-relaxed text-[var(--foreground)]">
             <span className="mr-1 text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">{gist.label}</span>
             {gist.text}
           </p>
@@ -354,7 +379,7 @@ export function PapersTab() {
         </div>
       </div>
       <div role="table" aria-label="Papers" className="overflow-clip rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]">
-        <div role="row" className={cn(GRID, "sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--secondary)] px-3 py-2 max-[899px]:hidden")}>
+        <div role="row" className={cn(GRID, "sticky -top-4 z-10 border-b border-[var(--border)] bg-[var(--secondary)] px-3 py-2 max-[899px]:hidden")}>
           {["Paper", "Relevance and TL;DR", "Abstract"].map((h) => (
             <span key={h} role="columnheader" className={eyebrow}>
               {h}

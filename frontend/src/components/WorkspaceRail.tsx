@@ -92,6 +92,13 @@ function RunSelector() {
 
 function RunStrip() {
   const run = useApp(selectCurrentRun);
+  // search_error joins one "<Source name>: reason" segment per failed source with "; " (backend/tools.py).
+  const failedSources = new Set(
+    (run?.search_error ?? "")
+      .split("; ")
+      .map((part) => Object.keys(run?.source_counts ?? {}).find((name) => part.startsWith(`${name}:`)))
+      .filter((name): name is string => Boolean(name)),
+  );
   const strip =
     "flex items-center justify-between gap-3 border-y border-[var(--border)] py-[9px] text-xs uppercase tracking-[0.07em] text-[var(--muted-foreground)]";
   return (
@@ -99,9 +106,21 @@ function RunStrip() {
       {run && <StatusBanner status={run.search_status} detail={run.search_error} />}
       <RunSelector />
       {run?.source_counts && Object.keys(run.source_counts).length > 0 && (
-        <p className="pb-2 text-xs text-[var(--muted-foreground)]">
-          Found {Object.entries(run.source_counts).map(([name, n]) => `${name} ${n}`).join(" · ")}, merged and ranked.
-        </p>
+        <ul aria-label="Results per source, before merging" className="flex flex-wrap gap-1.5 pb-2">
+          {Object.entries(run.source_counts).map(([name, n]) => (
+            <li
+              key={name}
+              className={cn(
+                "rounded-full border px-2.5 py-[3px] text-xs tabular-nums",
+                n === 0
+                  ? "border-dashed border-[var(--border)] text-[var(--muted-foreground)]"
+                  : "border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]",
+              )}
+            >
+              {name} <span className="text-[var(--muted-foreground)]">{n > 0 ? n : failedSources.has(name) ? "failed" : "no results"}</span>
+            </li>
+          ))}
+        </ul>
       )}
       {run ? (
         <div className={strip}>

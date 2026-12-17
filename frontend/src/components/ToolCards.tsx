@@ -28,7 +28,7 @@ function Row({ tool }: { tool: ToolCall }) {
   const body = (
     <>
       <StatusIcon status={tool.status} />
-      <span className={cn("text-sm text-[var(--foreground)]", text ? "shrink-0" : "min-w-0 flex-1 truncate")}>{tool.label}</span>
+      <span className={cn("text-sm text-[var(--foreground)]", "min-w-0 truncate", text ? "max-w-[55%] shrink-0" : "flex-1")}>{tool.label}</span>
       {text && (
         <span title={text} className="min-w-0 flex-1 truncate text-xs text-[var(--muted-foreground)]">
           {text}
