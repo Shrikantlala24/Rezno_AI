@@ -23,6 +23,12 @@ def paper_to_ui(paper: RankedPaper) -> dict[str, Any]:
         "relevance_score": float(paper.relevance_score or 0.0),
         "status": paper.status or "unreviewed",
         "note": paper.note or "",
+        "year": paper.year,
+        "venue": paper.venue or "",
+        "citation_count": paper.citation_count,
+        "tldr": paper.tldr or "",
+        "doi": paper.doi or "",
+        "sources": list(paper.sources or []),
     }
 
 
@@ -81,4 +87,53 @@ def run_to_ui(query: str, result: Any) -> dict[str, Any]:
         "edges": edges,
         "concepts": result.concepts,
         "citation_ids": list(result.synthesis.citations) if result.synthesis else [],
+    }
+
+
+def artifact_to_ui(artifact: dict[str, Any]) -> dict[str, Any]:
+    """Flatten a stored paper-table artifact into the run shape the UI renders."""
+    papers = [paper_to_ui(RankedPaper(**p)) for p in artifact["papers"]]
+    by_id = {p["arxiv_id"]: p for p in papers}
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, Any]] = []
+    graph = artifact.get("graph")
+    if graph:
+        for node in graph["nodes"]:
+            is_paper = node["type"] == "paper"
+            paper = by_id.get(node["id"], {})
+            nodes.append(
+                {
+                    "id": node["id"],
+                    "label": node["label"] or node["id"],
+                    "type": "paper" if is_paper else "concept",
+                    "pdf_url": paper.get("pdf_url", ""),
+                    "abs_url": paper.get("abs_url", ""),
+                }
+            )
+        for index, edge in enumerate(graph["edges"]):
+            edges.append(
+                {
+                    "id": f"e{index}",
+                    "source": edge["source"],
+                    "target": edge["target"],
+                    "type": "SIMILAR_TO" if edge["type"] == "SIMILAR_TO" else "MENTIONS",
+                }
+            )
+    concepts: dict[str, None] = {}
+    for insight in artifact.get("insights") or []:
+        for c in insight["concepts"]:
+            concepts.setdefault(c, None)
+    synthesis = artifact.get("synthesis")
+    return {
+        "id": artifact["id"],
+        "query": artifact.get("query", ""),
+        "timestamp": artifact.get("timestamp", ""),
+        "search_status": artifact.get("search_status", "success"),
+        "search_error": artifact.get("search_error", ""),
+        "papers": papers,
+        "nodes": nodes,
+        "edges": edges,
+        "concepts": list(concepts),
+        "citation_ids": list(synthesis["citations"]) if synthesis else [],
+        "source_counts": artifact.get("source_counts", {}),
     }

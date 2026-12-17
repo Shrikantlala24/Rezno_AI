@@ -21,6 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import PlainTextResponse, StreamingResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
+import artifacts  # noqa: E402
 from bibtex import generate_bibtex  # noqa: E402
 from citations import get_citations  # noqa: E402
 from models import ChatMessage, RankedPaper  # noqa: E402
@@ -247,3 +248,164 @@ def citations(arxiv_id: str) -> list[dict[str, str]]:
 @app.post("/api/bibtex", response_class=PlainTextResponse)
 def bibtex(req: BibtexRequest) -> str:
     return generate_bibtex([p.to_ranked() for p in req.papers])
+
+
+# --------------------------------------------------------------------------------------
+# Agent endpoint: a tool-calling loop (LangGraph) with threads saved on the server.
+# --------------------------------------------------------------------------------------
+
+
+class AgentSettings(BaseModel):
+    per_query: int = Field(40, ge=1, le=200)
+    top_k: int = Field(20, ge=1, le=100)
+    response_length: ResponseLength = "standard"
+    allow_web: bool = False
+
+
+class AgentRequest(BaseModel):
+    thread_id: str = Field(min_length=1, max_length=64)
+    # Either a new question, or the user's answer to an approval the agent asked for.
+    question: str | None = None
+    resume: Literal["allow", "always", "deny"] | None = None
+    settings: AgentSettings = Field(default_factory=AgentSettings)
+
+
+_TOOL_LABELS = {
+    "search_papers": "Searching papers",
+    "read_paper": "Reading a paper",
+    "analyze_papers": "Analyzing papers",
+    "build_graph": "Building concept graph",
+    "get_citations": "Looking up citations",
+    "web_search": "Searching the web",
+}
+
+
+def _message_text(message: Any) -> str:
+    text = message.text
+    text = text() if callable(text) else text
+    return str(text).strip()
+
+
+def run_agent_turn(req: AgentRequest, emit: Callable[[dict], None]) -> dict[str, Any]:
+    """Run (or resume) one agent turn, streaming tool cards and artifacts through `emit`."""
+    from langgraph.errors import GraphRecursionError
+    from langgraph.types import Command
+
+    from agent import get_agent
+
+    agent = get_agent()
+    settings = req.settings.model_dump()
+    if req.resume == "always":
+        settings["allow_web"] = True
+    claims: list[dict[str, str]] = []
+    flags: dict[str, bool] = {}
+    config = {
+        "configurable": {
+            "thread_id": req.thread_id,
+            "emit": emit,
+            "settings": settings,
+            "claims": claims,
+            "flags": flags,
+        },
+        "recursion_limit": 24,
+    }
+    if req.resume:
+        payload: Any = Command(resume=req.resume)
+        emit({"type": "progress", "line": "Continuing after your answer"})
+    elif req.question:
+        payload = {"messages": [("user", req.question)]}
+        emit({"type": "progress", "line": "Thinking"})
+    else:
+        raise ValueError("Send a question or a resume answer.")
+
+    final_text = ""
+    approval: dict[str, Any] | None = None
+    used_papers = False
+    try:
+        for update in agent.stream(payload, config, stream_mode="updates"):
+            if "__interrupt__" in update:
+                approval = dict(update["__interrupt__"][0].value)
+                continue
+            for node, data in update.items():
+                messages = (data or {}).get("messages", [])
+                if node == "model" and messages:
+                    message = messages[-1]
+                    if message.tool_calls:
+                        for call in message.tool_calls:
+                            if call["name"] != "web_search":
+                                used_papers = True
+                            emit(
+                                {
+                                    "type": "tool",
+                                    "id": call["id"],
+                                    "status": "running",
+                                    "name": call["name"],
+                                    "label": _TOOL_LABELS.get(call["name"], call["name"]),
+                                    "detail": str(call["args"].get("query") or call["args"].get("paper_id") or ""),
+                                }
+                            )
+                        emit({"type": "progress", "line": _TOOL_LABELS.get(message.tool_calls[0]["name"], "Working")})
+                    else:
+                        final_text = _message_text(message)
+                elif node == "tools":
+                    for message in messages:
+                        emit(
+                            {
+                                "type": "tool",
+                                "id": message.tool_call_id,
+                                "status": "error" if getattr(message, "status", "") == "error" else "done",
+                            }
+                        )
+    except GraphRecursionError:
+        raise RuntimeError("The agent hit its step limit before finishing. Try a narrower question.")
+
+    return {
+        "content": "" if approval else final_text,
+        "claims": claims,
+        "approval": approval,
+        "is_unsourced": bool(flags.get("used_web")) and not used_papers,
+        "is_fallback": False,
+        "intent": "agent",
+        "thread_id": req.thread_id,
+    }
+
+
+async def _agent_stream(req: AgentRequest) -> AsyncIterator[str]:
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[tuple[str, Any] | None] = asyncio.Queue()
+
+    def emit(event: dict) -> None:
+        kind = event.get("type", "progress")
+        loop.call_soon_threadsafe(queue.put_nowait, (kind, event))
+
+    def worker() -> None:
+        try:
+            result = run_agent_turn(req, emit)
+            emit({"type": "result", **result})
+        except Exception as exc:
+            logger.exception("agent turn failed")
+            emit({"type": "error", "detail": f"{exc.__class__.__name__}: {exc}"})
+        finally:
+            loop.call_soon_threadsafe(queue.put_nowait, None)
+
+    loop.run_in_executor(None, worker)
+    while (item := await queue.get()) is not None:
+        yield _sse(*item)
+
+
+@app.post("/api/agent")
+async def agent_chat(req: AgentRequest) -> StreamingResponse:
+    """One agent turn as Server-Sent Events: progress, tool, artifact, then result | error."""
+    return StreamingResponse(
+        _agent_stream(req),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.get("/api/threads/{thread_id}/artifacts")
+def thread_artifacts(thread_id: str) -> list[dict[str, Any]]:
+    """Every paper table of a thread, in the shape the UI renders (used to restore a chat)."""
+    from serialize import artifact_to_ui
+
+    return [artifact_to_ui(a) for a in artifacts.for_thread(thread_id) if a["kind"] == "paper_table"]

@@ -12,5 +12,12 @@ Vite/React/TypeScript SPA. See README.md for run instructions.
 - UI building blocks come from [beUI](https://beui.dev) (source copied into `frontend/src/components/{agents,motion}`,
   `frontend/src/lib`). Add more with `python frontend/scripts/add-beui.py <slug>` (fetches `https://beui.dev/r/<slug>`),
   then `bun add` any deps it prints. Imports use the `@/` alias. Sounds are muted app-wide via `<SoundProvider enabled={false}>`.
-- Live web search is approval-gated: `/api/chat` returns an `approval` object for general follow-ups unless the request
-  sets `allow_web`; the client re-sends with `force_intent` + `allow_web` after the user approves.
+- The agent is a LangGraph tool-calling loop (`backend/agent.py`, tools in `backend/tools.py`), served by
+  `POST /api/agent` as SSE: `progress`, `tool` (step cards), `artifact` (a paper table), then `result` | `error`.
+  Threads are saved server-side in `backend/data/rezno.db` (SQLite checkpointer); the browser only sends a `thread_id`.
+  Tools return short rows to the model; full tables/graphs go to the UI as artifacts (`backend/artifacts.py`).
+- Live web search pauses the graph with `interrupt()`. The result carries an `approval`; the client answers with
+  `resume: "allow" | "always" | "deny"` on the same thread. `backend/server.py` still has the old fixed-pipeline
+  `/api/chat` for reference; the UI no longer uses it.
+- Paper sources: arXiv, Semantic Scholar, OpenAlex (`backend/sources.py`), merged and deduplicated. Set `S2_API_KEY`
+  (free) in `backend/.env`, otherwise Semantic Scholar rate-limits (HTTP 429) and the UI shows a banner.

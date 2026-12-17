@@ -4,15 +4,24 @@ from pydantic import BaseModel, Field
 
 
 class ArxivPaper(BaseModel):
+    """A paper from any source. `arxiv_id` is the paper's id: a real arXiv id when it has
+    one, otherwise "s2-<id>" (Semantic Scholar) or "oa-<id>" (OpenAlex)."""
+
     arxiv_id: str
     title: str
     authors: List[str]
     summary: str
     published: str
-    pdf_url: str
-    abs_url: str
-    primary_category: str
-    categories: List[str]
+    pdf_url: str = ""
+    abs_url: str = ""
+    primary_category: str = ""
+    categories: List[str] = Field(default_factory=list)
+    year: int | None = None
+    venue: str = ""
+    citation_count: int | None = None
+    tldr: str | None = None
+    doi: str | None = None
+    sources: List[str] = Field(default_factory=list)
 
 
 class RankedPaper(ArxivPaper):

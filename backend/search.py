@@ -47,6 +47,10 @@ def _to_paper(result: arxiv.Result) -> ArxivPaper:
         abs_url=result.entry_id,
         primary_category=result.primary_category,
         categories=result.categories,
+        year=result.published.year,
+        venue=result.journal_ref or "arXiv",
+        doi=result.doi,
+        sources=["arXiv"],
     )
 
 
