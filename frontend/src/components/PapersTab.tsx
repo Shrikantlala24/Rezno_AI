@@ -1,11 +1,9 @@
-import { Download, FileText, Link as LinkIcon } from "lucide-react";
+import { ChevronDown, Download, FileText, Link as LinkIcon, Search } from "lucide-react";
+import { useState } from "react";
 import { AnimatedBadge } from "@/components/motion/animated-badge";
 import { Collapsible, CollapsibleContent, CollapsibleIndicator, CollapsibleTrigger } from "@/components/motion/collapsible";
-import { CopyButton } from "@/components/motion/copy-button";
 import { selectCurrentRun, useApp } from "../store";
-import {
-  cn, disclosureBtn, emptyIcon, eyebrow, focusRing, insetPanel, spinner, textBtn,
-} from "../lib/ui";
+import { cn, disclosureBtn, emptyIcon, eyebrow, focusRing, insetPanel, spinner, textBtn } from "../lib/ui";
 import type { CitationEntry, Paper, ScreenStatus } from "../types";
 
 const pillBase = `h-8 rounded-full border px-4 text-xs uppercase tracking-[0.08em] transition-colors duration-150 ${focusRing}`;
@@ -140,49 +138,13 @@ function CitationPanel({ paper }: { paper: Paper }) {
   );
 }
 
-function PaperBody({ paper, index }: { paper: Paper; index: number }) {
+const isArxivId = (id: string) => /^(\d{4}\.\d{4,5}|[a-z-]+(\.[A-Z]{2})?\/\d{7})/.test(id);
+
+/** Screening, notes and citation chaining for one paper (shown when its row is opened). */
+function PaperDetails({ paper }: { paper: Paper }) {
   const setNote = useApp((s) => s.setNote);
   return (
-    <div className="border-t border-[var(--border)] p-[14px]">
-      <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-[14px]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-1 gap-[10px]">
-            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--secondary)]">
-              <FileText className="h-[15px] w-[15px] text-[var(--muted-foreground)]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="mb-1 text-xs uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
-                {index + 1} · {paper.primary_category} · {paper.published}
-              </p>
-              <p className="mb-[6px] break-words text-lg font-semibold leading-snug tracking-[-0.03em] text-[var(--foreground)]">
-                {paper.title}
-              </p>
-              <p className="flex items-center gap-1 text-xs text-[var(--muted-foreground)]">
-                <span>{paper.arxiv_id}</span>
-                <CopyButton value={paper.arxiv_id} aria-label={`Copy ${paper.arxiv_id}`} />
-              </p>
-              <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">{paper.author_line}</p>
-            </div>
-          </div>
-          <span className="shrink-0 pt-[2px] text-sm uppercase tracking-[0.04em] text-[var(--foreground)]">
-            {paper.relevance_score.toFixed(3)}
-          </span>
-        </div>
-        <div className="mt-[10px] flex items-center gap-[10px] border-t border-[var(--border)] pt-[10px]">
-          <a href={paper.abs_url} target="_blank" rel="noreferrer" aria-label={`Abstract for ${paper.title} (opens in a new tab)`} className="-my-2 rounded-sm px-1 py-2 text-xs text-[var(--link)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
-            Abstract
-          </a>
-          <span className="text-xs text-[var(--muted-foreground)]">·</span>
-          {paper.pdf_url ? (
-            <a href={paper.pdf_url} target="_blank" rel="noreferrer" aria-label={`PDF for ${paper.title} (opens in a new tab)`} className="-my-2 rounded-sm px-1 py-2 text-xs text-[var(--link)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
-              PDF
-            </a>
-          ) : (
-            <span className="text-xs text-[var(--muted-foreground)]">PDF unavailable</span>
-          )}
-        </div>
-      </div>
-      <p className="mt-[10px] text-sm leading-relaxed text-[var(--foreground)]">{paper.summary}</p>
+    <div className="border-t border-[var(--border)] bg-[var(--secondary)] px-3 pb-4 pt-1">
       <ScreeningControls paper={paper} />
       <input
         name="screening-note"
@@ -193,62 +155,132 @@ function PaperBody({ paper, index }: { paper: Paper; index: number }) {
         onChange={(e) => setNote(paper.arxiv_id, e.target.value)}
         className={`mt-[10px] h-9 w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-hidden ${focusRing}`}
       />
-      <CitationPanel paper={paper} />
+      {isArxivId(paper.arxiv_id) ? (
+        <CitationPanel paper={paper} />
+      ) : (
+        <p className="mt-3 text-xs text-[var(--muted-foreground)]">
+          Citation chaining needs an arXiv id, and this paper has none.
+        </p>
+      )}
     </div>
   );
 }
 
-function PaperRow({ paper, index }: { paper: Paper; index: number }) {
+const GRID =
+  "grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1.5fr)] gap-x-4 gap-y-3 max-[899px]:grid-cols-1";
+
+const linkCls =
+  "-my-2 rounded-sm px-1 py-2 text-xs text-[var(--link)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
+
+/** The source's own TL;DR when it has one; otherwise the abstract's opening line, labelled as such. */
+const gistOf = (p: Paper): { label: string; text: string } =>
+  p.tldr
+    ? { label: "TL;DR", text: p.tldr }
+    : { label: "Opens with", text: (p.summary.split(/(?<=[.!?])\s/)[0] ?? p.summary).slice(0, 150) };
+
+function PaperTableRow({ paper, index }: { paper: Paper; index: number }) {
   const open = useApp((s) => s.expandedPapers.includes(paper.arxiv_id));
   const toggle = useApp((s) => s.togglePaper);
+  const meta = [paper.year ?? paper.published.slice(0, 4), paper.sources?.join(" · "), paper.citation_count != null ? `${paper.citation_count.toLocaleString()} citations` : ""]
+    .filter(Boolean)
+    .join("  ·  ");
+  const match = Math.round(paper.relevance_score * 100);
+  const gist = gistOf(paper);
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={() => toggle(paper.arxiv_id)}
-      className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]"
-    >
-      <CollapsibleTrigger
-        className={`flex w-full items-center gap-[10px] px-3 py-[11px] transition-colors duration-150 hover:bg-[var(--accent)] ${focusRing}`}
-      >
-        <CollapsibleIndicator className="grid size-3 shrink-0 place-items-center" />
-        <span className={`shrink-0 ${eyebrow}`}>{index + 1}</span>
-        <span title={paper.title} className="min-w-0 flex-1 truncate text-left text-sm text-[var(--foreground)]">
-          {paper.title}
-        </span>
-        {paper.status !== "unreviewed" && (
-          <span className="shrink-0 text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
-            {paper.status}
-          </span>
-        )}
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <PaperBody paper={paper} index={index} />
-      </CollapsibleContent>
-    </Collapsible>
+    <div role="row" className="border-t border-[var(--border)] first:border-t-0">
+      <div className={cn(GRID, "px-3 py-3")}>
+        <div role="cell" className="min-w-0">
+          <p className="text-sm font-medium leading-snug text-[var(--foreground)]">
+            <span className="mr-1 tabular-nums text-[var(--muted-foreground)]">{index + 1}.</span>
+            <a href={paper.abs_url || undefined} target="_blank" rel="noreferrer" className="break-words hover:underline">
+              {paper.title}
+            </a>
+          </p>
+          <p className="mt-1 text-xs text-[var(--muted-foreground)]">{meta}</p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground)]">{paper.author_line}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {paper.abs_url && (
+              <a href={paper.abs_url} target="_blank" rel="noreferrer" aria-label={`Abstract page for ${paper.title} (opens in a new tab)`} className={linkCls}>
+                Abstract
+              </a>
+            )}
+            {paper.pdf_url && (
+              <a href={paper.pdf_url} target="_blank" rel="noreferrer" aria-label={`PDF for ${paper.title} (opens in a new tab)`} className={linkCls}>
+                PDF
+              </a>
+            )}
+            {paper.doi && (
+              <a href={`https://doi.org/${paper.doi}`} target="_blank" rel="noreferrer" aria-label={`DOI for ${paper.title} (opens in a new tab)`} className={linkCls}>
+                DOI
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => toggle(paper.arxiv_id)}
+              aria-expanded={open}
+              className={cn("ml-auto flex items-center gap-1 rounded-sm px-1 py-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]", focusRing)}
+            >
+              Screen and cite
+              <ChevronDown aria-hidden className={cn("size-3 transition-transform", open && "rotate-180")} />
+            </button>
+          </div>
+        </div>
+        <div role="cell" className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-sm tabular-nums text-[var(--foreground)]">{match}%</span>
+            <span className="text-xs text-[var(--muted-foreground)]">match</span>
+            <span aria-hidden className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
+              <span className="block h-full rounded-full bg-[var(--foreground)]" style={{ width: `${Math.min(100, match)}%` }} />
+            </span>
+            {paper.status !== "unreviewed" && (
+              <AnimatedBadge status={badgeStatus[paper.status]} size="sm" showIcon>
+                {paper.status}
+              </AnimatedBadge>
+            )}
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--foreground)]">
+            <span className="mr-1 text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">{gist.label}</span>
+            {gist.text}
+          </p>
+        </div>
+        <div role="cell" className="min-w-0">
+          <span className="mb-1 hidden text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)] max-[899px]:block">Abstract</span>
+          <p className={cn("text-xs leading-relaxed text-[var(--muted-foreground)]", open ? "" : "line-clamp-6")}>{paper.summary}</p>
+        </div>
+      </div>
+      {open && <PaperDetails paper={paper} />}
+    </div>
+  );
+}
+
+type SortKey = "relevance" | "year" | "citations";
+const SORTS: [SortKey, string][] = [["relevance", "Relevance"], ["year", "Newest"], ["citations", "Citations"]];
+
+function SearchingSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Searching for papers" className="grid gap-2">
+      <p className="mb-2 text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
+        Searching arXiv, Semantic Scholar and OpenAlex…
+      </p>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div
+          key={i}
+          className="h-[88px] animate-pulse rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]"
+          style={{ animationDelay: `${i * 120}ms`, opacity: 1 - i * 0.14 }}
+        />
+      ))}
+    </div>
   );
 }
 
 export function PapersTab() {
   const run = useApp(selectCurrentRun);
   const download = useApp((s) => s.downloadBibtex);
-  const searching = useApp((s) => s.isThinking && s.stage >= 0);
+  const searching = useApp((s) => s.isThinking && s.liveTools.some((t) => t.name === "search_papers" && t.status === "running"));
+  const [sort, setSort] = useState<SortKey>("relevance");
+  const [filter, setFilter] = useState("");
 
-  if (searching && (!run || run.papers.length === 0)) {
-    return (
-      <div role="status" aria-busy="true" aria-label="Searching for papers" className="grid gap-2">
-        <p className="mb-2 text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
-          Finding and ranking papers…
-        </p>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <div
-            key={i}
-            className="h-[52px] animate-pulse rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]"
-            style={{ animationDelay: `${i * 120}ms`, opacity: 1 - i * 0.12 }}
-          />
-        ))}
-      </div>
-    );
-  }
+  if (searching && (!run || run.papers.length === 0)) return <SearchingSkeleton />;
 
   if (!run || run.papers.length === 0) {
     return (
@@ -260,28 +292,80 @@ export function PapersTab() {
           No papers in this workspace yet.
         </p>
         <p className="mx-auto max-w-[380px] text-sm leading-relaxed text-[var(--muted-foreground)]">
-          Run a research question to populate the ranked evidence set.
+          Ask a research question. Each search the agent runs appears here as a paper table.
         </p>
       </div>
     );
   }
 
+  const needle = filter.trim().toLowerCase();
+  const rows = run.papers
+    .filter((p) => !needle || `${p.title} ${p.author_line} ${p.tldr ?? ""}`.toLowerCase().includes(needle))
+    .sort((a, b) =>
+      sort === "year"
+        ? (b.year ?? 0) - (a.year ?? 0)
+        : sort === "citations"
+          ? (b.citation_count ?? -1) - (a.citation_count ?? -1)
+          : b.relevance_score - a.relevance_score,
+    );
   const kept = run.papers.filter((p) => p.status === "keep").length;
+
   return (
     <div className="flex w-full flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
         <p className="text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
-          {run.papers.length} papers · ranked evidence set · {kept} kept
+          {rows.length === run.papers.length ? `${run.papers.length} papers` : `${rows.length} of ${run.papers.length} papers`} · {kept} kept
         </p>
-        <button onClick={download} className={textBtn}>
-          <Download className="h-[14px] w-[14px]" />
-          <span>Download BibTeX</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative">
+            <span className="sr-only">Filter papers</span>
+            <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-[14px] -translate-y-1/2 text-[var(--muted-foreground)]" />
+            <input
+              type="search"
+              name="paper-filter"
+              autoComplete="off"
+              placeholder="Filter papers…"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className={`h-9 w-[180px] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] pl-8 pr-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] ${focusRing}`}
+            />
+          </label>
+          <div role="group" aria-label="Sort papers" className="flex h-9 items-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-0.5">
+            {SORTS.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={sort === key}
+                onClick={() => setSort(key)}
+                className={cn(
+                  "h-full rounded-[calc(var(--radius-md)-2px)] px-2.5 text-xs transition-colors",
+                  sort === key ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
+                  focusRing,
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button onClick={download} className={textBtn}>
+            <Download className="h-[14px] w-[14px]" />
+            <span>BibTeX</span>
+          </button>
+        </div>
       </div>
-      <div className="flex flex-col gap-3">
-        {run.papers.map((paper, i) => (
-          <PaperRow key={paper.arxiv_id} paper={paper} index={i} />
-        ))}
+      <div role="table" aria-label="Papers" className="overflow-clip rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]">
+        <div role="row" className={cn(GRID, "sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--secondary)] px-3 py-2 max-[899px]:hidden")}>
+          {["Paper", "Relevance and TL;DR", "Abstract"].map((h) => (
+            <span key={h} role="columnheader" className={eyebrow}>
+              {h}
+            </span>
+          ))}
+        </div>
+        {rows.length ? (
+          rows.map((paper, i) => <PaperTableRow key={paper.arxiv_id} paper={paper} index={i} />)
+        ) : (
+          <p className="px-3 py-6 text-center text-sm text-[var(--muted-foreground)]">No paper matches “{filter}”.</p>
+        )}
       </div>
     </div>
   );

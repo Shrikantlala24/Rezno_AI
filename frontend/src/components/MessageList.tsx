@@ -1,7 +1,6 @@
 import { FileText, Sparkles, TriangleAlert, User } from "lucide-react";
 import { Children, Fragment, isValidElement, useEffect, useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
-import { AgentActivity } from "@/components/agents/agent-activity";
 import { Citation, type CitationItem } from "@/components/agents/citations";
 import {
   Message as Row,
@@ -11,10 +10,10 @@ import {
 } from "@/components/agents/message";
 import { MessageBubble, MessageBubbleContent } from "@/components/agents/message-bubble";
 import { StreamingResponse } from "@/components/agents/streaming-response";
-import { TodoList, type TodoItem } from "@/components/agents/todo-list";
 import { ToolApproval } from "@/components/agents/tool-approval";
 import { ThinkingShimmer } from "@/components/agents/loading-states";
-import { CITATION_MARKER as MARKER, STAGES, useApp } from "../store";
+import { CITATION_MARKER as MARKER, useApp } from "../store";
+import { ToolCards } from "./ToolCards";
 import type { Claim, Message } from "../types";
 
 /** Turn "[2405.17357v3]" markers in rendered text into numbered beUI citation chips. */
@@ -106,23 +105,6 @@ function useElapsed(since: number, active: boolean) {
   return Math.max(0, Math.round((now - since) / 1000));
 }
 
-/** The finished agent trace, collapsed above the answer it produced. */
-function Trace({ message }: { message: Message }) {
-  if (!message.trace) return null;
-  const { steps, seconds } = message.trace;
-  return (
-    <AgentActivity
-      className="mb-3"
-      contentType="step"
-      status="complete"
-      duration={seconds}
-      defaultOpen={false}
-      summary={`Researched in ${seconds}s`}
-      items={steps.map((label, i) => ({ id: `${message.id}-${i}`, type: "step", label, status: "complete" }))}
-    />
-  );
-}
-
 function AssistantBody({ message }: { message: Message }) {
   const retry = useApp((s) => s.retry);
   const resolve = useApp((s) => s.resolveApproval);
@@ -146,6 +128,8 @@ function AssistantBody({ message }: { message: Message }) {
   if (message.approval) {
     const a = message.approval;
     return (
+      <div className="flex w-full flex-col gap-2">
+      <ToolCards tools={message.tools?.filter((t) => t.name !== "web_search")} />
       <ToolApproval
         tool={a.tool}
         title="Search the live web?"
@@ -160,6 +144,7 @@ function AssistantBody({ message }: { message: Message }) {
         onAlwaysAllow={() => void resolve(message.id, "always")}
         onDeny={() => void resolve(message.id, "deny")}
       />
+      </div>
     );
   }
 
@@ -178,7 +163,7 @@ function AssistantBody({ message }: { message: Message }) {
 
   return (
     <>
-      <Trace message={message} />
+      <div className="mb-3"><ToolCards tools={message.tools} /></div>
       <StreamingResponse
         status="complete"
         copyText={message.content}
@@ -222,18 +207,12 @@ function MessageRow({ message }: { message: Message }) {
   );
 }
 
-/** Live agent surface: one line for what the agent is doing, and the plan when it is running a search. */
+/** Live agent surface: what the agent is doing now, and the steps it has taken so far. */
 function Thinking() {
   const label = useApp((s) => s.thinkingLabel);
-  const stage = useApp((s) => s.stage);
+  const tools = useApp((s) => s.liveTools);
   const since = useApp((s) => s.thinkingSince);
   const seconds = useElapsed(since, true);
-
-  const plan: TodoItem[] = STAGES.map((title, i) => ({
-    id: title,
-    title,
-    status: i < stage ? "completed" : i === stage ? "in-progress" : "pending",
-  }));
 
   return (
     <Row from="assistant" animateIn>
@@ -246,7 +225,7 @@ function Thinking() {
             <ThinkingShimmer>{label}</ThinkingShimmer>
             <span className="text-xs tabular-nums text-[var(--muted-foreground)]">{seconds}s</span>
           </p>
-          {stage >= 0 && <TodoList title="Research plan" items={plan} defaultOpen />}
+          <ToolCards tools={tools} />
         </div>
       </MessageContent>
     </Row>

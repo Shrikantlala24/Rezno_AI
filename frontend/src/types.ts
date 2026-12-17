@@ -1,6 +1,6 @@
 export type Role = "user" | "assistant";
 export type ScreenStatus = "unreviewed" | "keep" | "maybe" | "skip";
-export type Intent = "new_search" | "follow_up_grounded" | "follow_up_general";
+export type Intent = "new_search" | "follow_up_grounded" | "follow_up_general" | "agent";
 export type ResponseLength = "brief" | "standard" | "detailed";
 export type SearchStatus = "success" | "partial_results" | "no_results" | "search_error";
 export type TabKey = "papers" | "graph" | "compare";
@@ -31,6 +31,21 @@ export interface Trace {
   seconds: number;
 }
 
+/** One step the agent took (a tool call), shown as a card in the chat. */
+export interface ToolCall {
+  id: string;
+  name?: string;
+  label: string;
+  detail?: string;
+  query?: string;
+  status: "running" | "done" | "error";
+  count?: number;
+  /** The paper table (run) this step created or changed. */
+  artifact_id?: string;
+  view?: "graph";
+  sources?: Record<string, number>;
+}
+
 export interface Message {
   id: string;
   role: Role;
@@ -43,6 +58,7 @@ export interface Message {
   sources?: Source[];
   approval?: Approval;
   trace?: Trace;
+  tools?: ToolCall[];
 }
 
 export interface Paper {
@@ -58,6 +74,12 @@ export interface Paper {
   relevance_score: number;
   status: ScreenStatus;
   note: string;
+  year?: number | null;
+  venue?: string;
+  citation_count?: number | null;
+  tldr?: string;
+  doi?: string;
+  sources?: string[];
 }
 
 export interface GraphNode {
@@ -86,6 +108,8 @@ export interface Run {
   edges: GraphEdge[];
   concepts: string[];
   citation_ids: string[];
+  /** Results each source returned before merging, e.g. { arXiv: 38 }. */
+  source_counts?: Record<string, number>;
 }
 
 export interface CitationEntry {
@@ -106,12 +130,11 @@ export interface Settings {
 }
 
 export interface TurnResult {
-  intent: Intent;
+  intent?: Intent;
   content: string;
   claims: Claim[];
   is_unsourced: boolean;
   is_fallback: boolean;
-  response_length: ResponseLength;
-  run: Run | null;
-  approval?: Omit<Approval, "status">;
+  approval?: Omit<Approval, "status"> | null;
+  thread_id?: string;
 }

@@ -40,7 +40,9 @@ bun run dev                 # or: npm run dev   → http://localhost:5173
 
 | Method | Path                      | Purpose                                                              |
 | ------ | ------------------------- | -------------------------------------------------------------------- |
-| POST   | `/api/chat`               | One research turn as SSE: `progress`\*, then `result` or `error`     |
+| POST   | `/api/agent`              | One agent turn as SSE: `progress`, `tool`, `artifact`, then `result` or `error` |
+| GET    | `/api/threads/{id}/artifacts` | Paper tables of a saved thread                                  |
+| POST   | `/api/chat`               | Old fixed pipeline (unused by the UI)                                |
 | GET    | `/api/citations/{arxiv}`  | References and citing papers (Semantic Scholar)                      |
 | POST   | `/api/bibtex`             | BibTeX for a list of papers                                          |
 | GET    | `/api/health`             | Liveness                                                             |

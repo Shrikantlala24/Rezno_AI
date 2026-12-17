@@ -22,3 +22,6 @@ frontend/dist/
 # Legacy local artifacts (old Reflex checkout kept untracked)
 Version_1/
 *.tsbuildinfo
+
+# Local agent database (threads, artifacts)
+backend/data/

@@ -6,7 +6,7 @@ import { emptyIcon } from "../lib/ui";
 import type { ResponseLength } from "../types";
 import { MessageList } from "./MessageList";
 
-const STEPS = ["retrieve", "rank", "synthesize", "map"];
+const STEPS = ["search", "rank", "verify", "map"];
 
 function RailHead() {
   return (
@@ -32,8 +32,8 @@ function EmptyState() {
           What are you researching?
         </h2>
         <p className="mx-auto mb-5 max-w-[420px] text-sm leading-relaxed text-[var(--muted-foreground)]">
-          Ask a question. The agent generates search variants, retrieves and ranks papers,
-          synthesizes the evidence, and maps the concepts around the result set.
+          Ask a question. The agent decides what to do: it searches arXiv, Semantic Scholar and
+          OpenAlex, reads and ranks papers, checks quotes, and maps the concepts.
         </p>
         <ol className="flex flex-wrap items-center justify-center gap-x-1 gap-y-2" aria-label="Research steps">
           {STEPS.map((step, i) => (

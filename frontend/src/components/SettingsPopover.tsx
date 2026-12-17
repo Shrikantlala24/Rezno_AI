@@ -238,15 +238,13 @@ export function SettingsPopover() {
               Settings
             </p>
             <p className="mt-1 text-xs uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
-              research controls · response · session
+              search · response · session
             </p>
-            <p className={sectionLabel}>Pipeline controls</p>
-            <Slider label="Papers per query" field="per_query" min={10} max={150} step={10}
-              hint="Candidate retrieval depth for every generated query." />
-            <Slider label="Ranking top-k" field="top_k" min={5} max={50} step={5}
-              hint="Number of papers retained after ranking." />
-            <Slider label="Query variants" field="num_queries" min={1} max={6} step={1}
-              hint="Parallel formulations used to widen retrieval." />
+            <p className={sectionLabel}>Search controls</p>
+            <Slider label="Papers per source" field="per_query" min={10} max={100} step={10}
+              hint="How many results to ask each database for (arXiv, Semantic Scholar, OpenAlex)." />
+            <Slider label="Papers kept per search" field="top_k" min={10} max={50} step={5}
+              hint="How many of the merged, ranked papers go into the paper table." />
             <ResponseSection />
             <AgentSection />
             <SessionSection />

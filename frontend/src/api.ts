@@ -1,26 +1,29 @@
-import type { CitationEntry, Intent, Message, Paper, Run, Settings, TurnResult } from "./types";
+import type { CitationEntry, Paper, Run, Settings, ToolCall, TurnResult } from "./types";
 
-export interface ChatPayload {
-  question: string;
-  history: Pick<Message, "role" | "content">[];
-  papers: Paper[];
-  concepts: string[];
-  settings: Omit<Settings, "allow_web">;
-  force_intent?: Intent;
-  allow_web?: boolean;
+export interface AgentPayload {
+  thread_id: string;
+  /** A new question, or `resume` to answer an approval the agent is waiting on. */
+  question?: string;
+  resume?: "allow" | "always" | "deny";
+  settings: Pick<Settings, "per_query" | "top_k" | "response_length" | "allow_web">;
 }
 
 interface StreamHandlers {
   onProgress: (line: string) => void;
+  onTool: (event: Partial<ToolCall> & { id: string }) => void;
+  onArtifact: (run: Run) => void;
   signal?: AbortSignal;
 }
 
-/** POST a research turn and consume the SSE stream (progress*, then result | error). */
-export async function streamChat(
-  payload: ChatPayload,
-  { onProgress, signal }: StreamHandlers,
+/**
+ * POST one agent turn and read its Server-Sent Events:
+ * progress, tool (a step started or finished), artifact (a paper table), then result | error.
+ */
+export async function streamAgent(
+  payload: AgentPayload,
+  { onProgress, onTool, onArtifact, signal }: StreamHandlers,
 ): Promise<TurnResult> {
-  const res = await fetch("/api/chat", {
+  const res = await fetch("/api/agent", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -45,6 +48,8 @@ export async function streamChat(
       if (!event || !data) continue;
       const body = JSON.parse(data);
       if (event === "progress") onProgress(body.line);
+      else if (event === "tool") onTool(body);
+      else if (event === "artifact") onArtifact(body.artifact as Run);
       else if (event === "result") result = body as TurnResult;
       else if (event === "error") throw new Error(body.detail);
     }

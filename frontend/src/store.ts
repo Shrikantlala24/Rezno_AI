@@ -1,9 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { fetchBibtex, fetchCitations, streamChat } from "./api";
+import { fetchBibtex, fetchCitations, streamAgent } from "./api";
 import type {
   CitationEntry,
-  Intent,
   Message,
   Paper,
   ResponseLength,
@@ -12,6 +11,7 @@ import type {
   Settings,
   Source,
   TabKey,
+  ToolCall,
   TurnResult,
 } from "./types";
 
@@ -22,18 +22,6 @@ const toggle = (list: string[], id: string) =>
   list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 
 export const MAX_RUNS_STORED = MAX_RUNS;
-
-/** Pipeline stages, in order. The progress lines the backend emits are mapped onto these. */
-export const STAGES = ["Plan queries", "Retrieve papers", "Rank candidates", "Synthesize answer", "Map concepts"] as const;
-
-const stageOf = (line: string): number => {
-  if (/graph|map/i.test(line)) return 4;
-  if (/analy|synth/i.test(line)) return 3;
-  if (/rank/i.test(line)) return 2;
-  if (/search|fetch|arxiv|retry/i.test(line)) return 1;
-  if (/plan/i.test(line)) return 0;
-  return -1;
-};
 
 const ID = String.raw`(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?`;
 /** Matches "[id]" and grouped "[id1, id2]" citation markers. */
@@ -67,6 +55,8 @@ interface AppState {
   selectedRunId: string;
   settings: Settings;
   dark: boolean;
+  /** Server-side conversation id; the agent remembers the chat under it. */
+  threadId: string;
 
   // ephemeral UI
   activeTab: TabKey;
@@ -74,6 +64,8 @@ interface AppState {
   thinkingLabel: string;
   thinkingOpen: boolean;
   progressLog: string[];
+  /** Steps the agent is taking right now (and has finished) this turn. */
+  liveTools: ToolCall[];
   expandedPapers: string[];
   expandedCitations: string[];
   fetchingCitations: string[];
@@ -81,7 +73,6 @@ interface AppState {
   citationsByPaper: Record<string, CitationEntry[]>;
   showCitationIds: boolean;
   toasts: Toast[];
-  stage: number;
   thinkingSince: number;
 
   submit: (question: string) => Promise<void>;
@@ -94,6 +85,8 @@ interface AppState {
   toggleTheme: () => void;
   selectTab: (tab: TabKey) => void;
   selectRun: (id: string) => void;
+  /** Open a paper table (or its graph) from a chat card. */
+  openArtifact: (id: string, view?: "graph") => void;
   toggleThinking: () => void;
   togglePaper: (id: string) => void;
   toggleCitations: (id: string) => void;
@@ -126,14 +119,16 @@ export const useApp = create<AppState>()(
         messages: [],
         runs: [],
         selectedRunId: "",
-        settings: { per_query: 10, top_k: 5, num_queries: 4, response_length: "standard", allow_web: false },
+        settings: { per_query: 40, top_k: 20, num_queries: 4, response_length: "standard", allow_web: false },
         dark: false,
+        threadId: uid(),
 
         activeTab: "papers",
         isThinking: false,
         thinkingLabel: "Thinking…",
         thinkingOpen: true,
         progressLog: [],
+        liveTools: [],
         expandedPapers: [],
         expandedCitations: [],
         fetchingCitations: [],
@@ -141,7 +136,6 @@ export const useApp = create<AppState>()(
         citationsByPaper: {},
         showCitationIds: false,
         toasts: [],
-        stage: -1,
         thinkingSince: 0,
 
         notify: (title, status = "neutral") =>
@@ -155,9 +149,8 @@ export const useApp = create<AppState>()(
           const s = get();
           if (!question) return s.notify("Enter a research question first.");
           if (s.isThinking) return;
-          const history = s.messages.map(({ role, content }) => ({ role, content }));
           set({ messages: [...s.messages, { id: uid(), role: "user", content: question, claims: [] }] });
-          await runTurn(question, history);
+          await runTurn(question);
         },
 
         stop: () => controller?.abort(),
@@ -167,15 +160,13 @@ export const useApp = create<AppState>()(
           const at = messages.findIndex((m) => m.id === messageId);
           const askedAt = messages.slice(0, at).findLastIndex((m) => m.role === "user");
           if (isThinking || askedAt < 0) return;
-          const history = messages.slice(0, askedAt).map(({ role, content }) => ({ role, content }));
-          await runTurn(messages[askedAt].content, history);
+          await runTurn(messages[askedAt].content);
         },
 
         resolveApproval: async (messageId, decision) => {
           const { messages, isThinking } = get();
           const at = messages.findIndex((m) => m.id === messageId);
-          const askedAt = messages.slice(0, at).findLastIndex((m) => m.role === "user");
-          if (at < 0 || askedAt < 0 || isThinking) return;
+          if (at < 0 || isThinking) return;
           const status = decision === "deny" ? "denied" : "approved";
           set((st) => ({
             messages: st.messages.map((m) =>
@@ -183,9 +174,8 @@ export const useApp = create<AppState>()(
             ),
             ...(decision === "always" && { settings: { ...st.settings, allow_web: true } }),
           }));
-          if (decision === "deny") return;
-          const history = messages.slice(0, askedAt).map(({ role, content }) => ({ role, content }));
-          await runTurn(messages[askedAt].content, history, { forceIntent: "follow_up_general", allowWeb: true });
+          // The agent is paused on this question; the answer lets it carry on (or skip the search).
+          await runTurn("", { resume: decision === "once" ? "allow" : decision });
         },
 
         setSetting: (key, value) => set((s) => ({ settings: { ...s.settings, [key]: value } })),
@@ -201,6 +191,11 @@ export const useApp = create<AppState>()(
         selectTab: (activeTab) => set({ activeTab }),
         selectRun: (selectedRunId) =>
           set({ selectedRunId, expandedPapers: [], expandedCitations: [] }),
+        openArtifact: (id, view) =>
+          set((s) => ({
+            selectedRunId: s.runs.some((r) => r.id === id) ? id : s.selectedRunId,
+            activeTab: view === "graph" ? "graph" : "papers",
+          })),
         toggleThinking: () => set((s) => ({ thinkingOpen: !s.thinkingOpen })),
         togglePaper: (id) => set((s) => ({ expandedPapers: toggle(s.expandedPapers, id) })),
         toggleCitations: (id) =>
@@ -302,7 +297,9 @@ export const useApp = create<AppState>()(
             messages: [],
             runs: [],
             selectedRunId: "",
+            threadId: uid(),
             progressLog: [],
+            liveTools: [],
             expandedPapers: [],
             expandedCitations: [],
             citationsByPaper: {},
@@ -316,12 +313,19 @@ export const useApp = create<AppState>()(
     },
     {
       name: "rezno-session",
+      version: 2,
+      // v2: the agent searches several sources, so the old retrieval defaults (10 / 5) are too small.
+      migrate: (persisted) => {
+        const old = persisted as { settings?: Settings };
+        return { ...old, settings: { ...old.settings, per_query: 40, top_k: 20 } } as never;
+      },
       partialize: (s) => ({
         messages: s.messages,
         runs: s.runs,
         selectedRunId: s.selectedRunId,
         settings: s.settings,
         dark: s.dark,
+        threadId: s.threadId,
       }),
       onRehydrateStorage: () => (s) => {
         if (s) {
@@ -334,57 +338,66 @@ export const useApp = create<AppState>()(
 );
 
 
-/** Run one turn against the API. The user's message must already be in `messages`. */
-async function runTurn(
-  question: string,
-  history: Pick<Message, "role" | "content">[],
-  opts: { forceIntent?: Intent; allowWeb?: boolean } = {},
-): Promise<void> {
-  const { settings, runs, selectedRunId } = useApp.getState();
-  const run = runs.find((r) => r.id === selectedRunId) ?? runs[runs.length - 1];
+/** Run one agent turn. The user's message must already be in `messages` (unless resuming). */
+async function runTurn(question: string, opts: { resume?: "allow" | "always" | "deny" } = {}): Promise<void> {
+  const { settings, threadId } = useApp.getState();
   const startedAt = Date.now();
-  const steps: string[] = [];
   controller = new AbortController();
   useApp.setState({
     isThinking: true,
     thinkingOpen: true,
     thinkingLabel: "Thinking…",
-    progressLog: ["Routing the question"],
-    stage: -1,
+    progressLog: [],
+    liveTools: [],
     thinkingSince: startedAt,
   });
 
-  const { allow_web, ...pipeline } = settings;
   try {
-    const result: TurnResult = await streamChat(
+    const result: TurnResult = await streamAgent(
       {
-        question,
-        history,
-        papers: run?.papers ?? [],
-        concepts: run?.concepts ?? [],
-        settings: pipeline,
-        force_intent: opts.forceIntent,
-        allow_web: opts.allowWeb ?? allow_web,
+        thread_id: threadId,
+        ...(opts.resume ? { resume: opts.resume } : { question }),
+        settings: {
+          per_query: settings.per_query,
+          top_k: settings.top_k,
+          response_length: settings.response_length,
+          allow_web: settings.allow_web,
+        },
       },
       {
         signal: controller.signal,
-        onProgress: (line) => {
-          steps.push(line);
-          useApp.setState((st) => ({
-            progressLog: [...st.progressLog, line],
-            thinkingLabel: line,
-            // The plan only applies to a new search; follow-ups never enter it.
-            stage: /^Route: new search/.test(line)
-              ? Math.max(st.stage, 0)
-              : st.stage >= 0
-                ? Math.max(st.stage, stageOf(line))
-                : st.stage,
-          }));
-        },
+        onProgress: (line) =>
+          useApp.setState((st) => ({ progressLog: [...st.progressLog, line], thinkingLabel: line })),
+        onTool: (event) =>
+          useApp.setState((st) => {
+            const defined = Object.fromEntries(Object.entries(event).filter(([, v]) => v !== undefined));
+            const known = st.liveTools.some((t) => t.id === event.id);
+            return {
+              liveTools: known
+                ? st.liveTools.map((t) => (t.id === event.id ? { ...t, ...defined } : t))
+                : [...st.liveTools, { label: "Working", status: "running", ...defined } as ToolCall],
+            };
+          }),
+        onArtifact: (run) =>
+          useApp.setState((st) => {
+            const exists = st.runs.some((r) => r.id === run.id);
+            const runs = exists
+              ? st.runs.map((r) =>
+                  r.id === run.id
+                    ? { ...run, papers: run.papers.map((p) => ({ ...p, status: r.papers.find((o) => o.arxiv_id === p.arxiv_id)?.status ?? p.status, note: r.papers.find((o) => o.arxiv_id === p.arxiv_id)?.note ?? p.note })) }
+                    : r,
+                )
+              : [...st.runs, run].slice(-MAX_RUNS);
+            return {
+              runs,
+              selectedRunId: run.id,
+              ...(exists ? {} : { expandedPapers: [], expandedCitations: [], showCitationIds: false }),
+            };
+          }),
       },
     );
     useApp.setState((st) => {
-      const pool = result.run?.papers ?? run?.papers ?? [];
+      const pool = st.runs.flatMap((r) => r.papers);
       const message: Message = {
         id: uid(),
         role: "assistant",
@@ -394,26 +407,16 @@ async function runTurn(
         is_fallback: result.is_fallback,
         claims: result.claims,
         sources: sourcesFor(result.content, result.claims, pool),
-        approval: result.approval && { ...result.approval, status: "pending" },
-        trace: steps.length
-          ? { steps: ["Routing the question", ...steps], seconds: Math.max(1, Math.round((Date.now() - startedAt) / 1000)) }
-          : undefined,
+        approval: result.approval ? { ...result.approval, status: "pending" } : undefined,
+        tools: st.liveTools.map((t) => (t.status === "running" ? { ...t, status: "done" } : t)),
       };
-      const next: Partial<AppState> = {
+      return {
         isThinking: false,
         thinkingOpen: false,
         thinkingLabel: "Answer ready",
-        stage: -1,
+        liveTools: [],
         messages: [...st.messages, message],
       };
-      if (result.run) {
-        next.runs = [...st.runs, result.run].slice(-MAX_RUNS);
-        next.selectedRunId = result.run.id;
-        next.expandedPapers = [];
-        next.expandedCitations = [];
-        next.showCitationIds = false;
-      }
-      return next;
     });
   } catch (e) {
     const aborted = e instanceof DOMException && e.name === "AbortError";
@@ -421,7 +424,7 @@ async function runTurn(
     useApp.setState((st) => ({
       isThinking: false,
       thinkingOpen: false,
-      stage: -1,
+      liveTools: [],
       messages: aborted
         ? st.messages
         : [

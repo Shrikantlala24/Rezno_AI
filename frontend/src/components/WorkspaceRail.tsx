@@ -35,7 +35,7 @@ function Banner({ tone, icon, children }: { tone: "error" | "info"; icon: ReactN
   );
 }
 
-function StatusBanner({ status }: { status: Run["search_status"] }) {
+function StatusBanner({ status, detail }: { status: Run["search_status"]; detail?: string }) {
   const info = <Info className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]" />;
   if (status === "search_error")
     return (
@@ -49,7 +49,7 @@ function StatusBanner({ status }: { status: Run["search_status"] }) {
   if (status === "partial_results")
     return (
       <Banner tone="info" icon={info}>
-        Partial search results: at least one arXiv query failed.
+        Some sources failed, so these results may be incomplete.{detail ? ` ${detail}` : ""}
       </Banner>
     );
   if (status === "no_results")
@@ -96,8 +96,13 @@ function RunStrip() {
     "flex items-center justify-between gap-3 border-y border-[var(--border)] py-[9px] text-xs uppercase tracking-[0.07em] text-[var(--muted-foreground)]";
   return (
     <div className="flex shrink-0 flex-col">
-      {run && <StatusBanner status={run.search_status} />}
+      {run && <StatusBanner status={run.search_status} detail={run.search_error} />}
       <RunSelector />
+      {run?.source_counts && Object.keys(run.source_counts).length > 0 && (
+        <p className="pb-2 text-xs text-[var(--muted-foreground)]">
+          Found {Object.entries(run.source_counts).map(([name, n]) => `${name} ${n}`).join(" · ")}, merged and ranked.
+        </p>
+      )}
       {run ? (
         <div className={strip}>
           <span className="min-w-0 truncate tabular-nums">
