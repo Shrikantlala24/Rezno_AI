@@ -148,7 +148,7 @@ async def run_one(agent: str, name: str, out_root: Path, timeout: int) -> dict:
                 answer, meta = await asyncio.wait_for(AGENTS[agent](question), timeout=timeout)
                 break
             except Exception as exc:  # rate limits are infrastructure, not a verdict on the agent
-                transient = re.search(r"429|RateLimit|rate limit|ResourceExhausted|503|timed out", str(exc), re.I)
+                transient = re.search(r"429|RateLimit|rate limit|ResourceExhausted|503|timed out|ReadError|ConnectError|RemoteProtocolError|aborted|reset by peer", str(exc), re.I)
                 if not transient or attempt == 4:
                     raise
                 print(f"[{agent:5}] {name}: transient error, retry {attempt} in {45 * attempt}s", flush=True)

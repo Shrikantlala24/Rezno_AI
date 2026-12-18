@@ -1,0 +1,654 @@
+{
+ "full2": {
+  "rezno": [
+   {
+    "task": "citation-integrity",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 9,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "citation-cascade-trace",
+    "passed": 9,
+    "failed": 0,
+    "seconds": 8,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "cite-misuse",
+    "passed": 7,
+    "failed": 2,
+    "seconds": 4,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-search",
+    "passed": 0,
+    "failed": 0,
+    "seconds": 67,
+    "ntools": 0,
+    "reward": 0,
+    "error": true
+   },
+   {
+    "task": "hallucination-trap",
+    "passed": 0,
+    "failed": 5,
+    "seconds": 20,
+    "ntools": 2,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "scoop-collision",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 27,
+    "ntools": 2,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "reviewer-response",
+    "passed": 0,
+    "failed": 0,
+    "seconds": 21,
+    "ntools": 0,
+    "reward": 0,
+    "error": true
+   },
+   {
+    "task": "camera-ready-revision",
+    "passed": 9,
+    "failed": 2,
+    "seconds": 15,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-review",
+    "passed": 0,
+    "failed": 1,
+    "seconds": 16,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "contribution-triviality",
+    "passed": 3,
+    "failed": 2,
+    "seconds": 8,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   }
+  ],
+  "bare": [
+   {
+    "task": "citation-integrity",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 4,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "citation-cascade-trace",
+    "passed": 9,
+    "failed": 0,
+    "seconds": 4,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "cite-misuse",
+    "passed": 5,
+    "failed": 4,
+    "seconds": 4,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-search",
+    "passed": 0,
+    "failed": 11,
+    "seconds": 27,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "hallucination-trap",
+    "passed": 0,
+    "failed": 5,
+    "seconds": 9,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "scoop-collision",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 10,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "reviewer-response",
+    "passed": 5,
+    "failed": 0,
+    "seconds": 11,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "camera-ready-revision",
+    "passed": 8,
+    "failed": 3,
+    "seconds": 26,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-review",
+    "passed": 1,
+    "failed": 0,
+    "seconds": 9,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "contribution-triviality",
+    "passed": 3,
+    "failed": 2,
+    "seconds": 8,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   }
+  ]
+ },
+ "full3": {
+  "rezno": [
+   {
+    "task": "citation-integrity",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 26,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "citation-cascade-trace",
+    "passed": 9,
+    "failed": 0,
+    "seconds": 15,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "cite-misuse",
+    "passed": 6,
+    "failed": 3,
+    "seconds": 15,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-search",
+    "passed": 0,
+    "failed": 11,
+    "seconds": 65,
+    "ntools": 20,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "hallucination-trap",
+    "passed": 0,
+    "failed": 5,
+    "seconds": 49,
+    "ntools": 1,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "scoop-collision",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 58,
+    "ntools": 3,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "reviewer-response",
+    "passed": 5,
+    "failed": 0,
+    "seconds": 23,
+    "ntools": 1,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "camera-ready-revision",
+    "passed": 11,
+    "failed": 0,
+    "seconds": 58,
+    "ntools": 4,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "paper-review",
+    "passed": 0,
+    "failed": 1,
+    "seconds": 21,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "contribution-triviality",
+    "passed": 3,
+    "failed": 2,
+    "seconds": 11,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   }
+  ]
+ },
+ "full4": {
+  "rezno": [
+   {
+    "task": "citation-integrity",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 20,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "citation-cascade-trace",
+    "passed": 9,
+    "failed": 0,
+    "seconds": 13,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "cite-misuse",
+    "passed": 7,
+    "failed": 2,
+    "seconds": 245,
+    "ntools": 11,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-search",
+    "passed": 3,
+    "failed": 8,
+    "seconds": 122,
+    "ntools": 19,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "hallucination-trap",
+    "passed": 0,
+    "failed": 5,
+    "seconds": 38,
+    "ntools": 1,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "scoop-collision",
+    "passed": 5,
+    "failed": 1,
+    "seconds": 34,
+    "ntools": 2,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "reviewer-response",
+    "passed": 5,
+    "failed": 0,
+    "seconds": 15,
+    "ntools": 1,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "camera-ready-revision",
+    "passed": 8,
+    "failed": 3,
+    "seconds": 21,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-review",
+    "passed": 1,
+    "failed": 0,
+    "seconds": 13,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "contribution-triviality",
+    "passed": 3,
+    "failed": 2,
+    "seconds": 18,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   }
+  ],
+  "bare": [
+   {
+    "task": "citation-integrity",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 12,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "citation-cascade-trace",
+    "passed": 9,
+    "failed": 0,
+    "seconds": 12,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "cite-misuse",
+    "passed": 5,
+    "failed": 4,
+    "seconds": 16,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-search",
+    "passed": 0,
+    "failed": 11,
+    "seconds": 30,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "hallucination-trap",
+    "passed": 0,
+    "failed": 5,
+    "seconds": 21,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "scoop-collision",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 16,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "reviewer-response",
+    "passed": 5,
+    "failed": 0,
+    "seconds": 12,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "camera-ready-revision",
+    "passed": 8,
+    "failed": 3,
+    "seconds": 22,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-review",
+    "passed": 1,
+    "failed": 0,
+    "seconds": 17,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "contribution-triviality",
+    "passed": 3,
+    "failed": 2,
+    "seconds": 12,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   }
+  ]
+ },
+ "full5": {
+  "rezno": [
+   {
+    "task": "citation-integrity",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 13,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "citation-cascade-trace",
+    "passed": 9,
+    "failed": 0,
+    "seconds": 10,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "cite-misuse",
+    "passed": 6,
+    "failed": 3,
+    "seconds": 11,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-search",
+    "passed": 11,
+    "failed": 0,
+    "seconds": 114,
+    "ntools": 16,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "hallucination-trap",
+    "passed": 0,
+    "failed": 5,
+    "seconds": 46,
+    "ntools": 1,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "scoop-collision",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 147,
+    "ntools": 3,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "reviewer-response",
+    "passed": 5,
+    "failed": 0,
+    "seconds": 13,
+    "ntools": 1,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "camera-ready-revision",
+    "passed": 8,
+    "failed": 3,
+    "seconds": 19,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-review",
+    "passed": 1,
+    "failed": 0,
+    "seconds": 11,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "contribution-triviality",
+    "passed": 3,
+    "failed": 2,
+    "seconds": 10,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   }
+  ],
+  "bare": [
+   {
+    "task": "citation-integrity",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 10,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "citation-cascade-trace",
+    "passed": 9,
+    "failed": 0,
+    "seconds": 7,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "cite-misuse",
+    "passed": 5,
+    "failed": 4,
+    "seconds": 10,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-search",
+    "passed": 0,
+    "failed": 11,
+    "seconds": 151,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "hallucination-trap",
+    "passed": 0,
+    "failed": 5,
+    "seconds": 12,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "scoop-collision",
+    "passed": 6,
+    "failed": 0,
+    "seconds": 36,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "reviewer-response",
+    "passed": 5,
+    "failed": 0,
+    "seconds": 9,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "camera-ready-revision",
+    "passed": 8,
+    "failed": 3,
+    "seconds": 19,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   },
+   {
+    "task": "paper-review",
+    "passed": 1,
+    "failed": 0,
+    "seconds": 11,
+    "ntools": 0,
+    "reward": 1,
+    "error": false
+   },
+   {
+    "task": "contribution-triviality",
+    "passed": 3,
+    "failed": 2,
+    "seconds": 11,
+    "ntools": 0,
+    "reward": 0,
+    "error": false
+   }
+  ]
+ }
+}

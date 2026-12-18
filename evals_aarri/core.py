@@ -36,7 +36,8 @@ Write one such block per required output file. Do not wrap file content in code 
 shorten or summarise file content: the files are graded automatically against the task's required
 format and fields."""
 
-FILE_RE = re.compile(r"<<<FILE\s+(/[^>\n]+?)\s*>>>\n?(.*?)\n?<<<END>>>", re.S)
+# The closing ">>>" on the FILE line is optional: a missing one is a typo, not a wrong answer.
+FILE_RE = re.compile(r"<<<FILE\s+(/[^\s>]+)[ \t]*(?:>>>)?[ \t]*\n(.*?)\n?<<<END>>>", re.S)
 
 
 def backend_env() -> dict[str, str]:
