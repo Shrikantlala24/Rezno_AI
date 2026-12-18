@@ -49,7 +49,7 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", text.lower())).strip()
 
 
-MAX_SEARCHES_PER_TURN = 4
+MAX_SEARCHES_PER_TURN = 8
 _FIELD_SYNTAX = re.compile(r"\b(all|ti|abs|au|cat|co|jr|rn|id):|\b(AND|OR|ANDNOT)\b")
 
 
@@ -62,7 +62,7 @@ def _plain_query(query: str) -> str:
 
 
 def _row(p: RankedPaper) -> str:
-    gist = (p.tldr or p.summary)[:170].replace("\n", " ")
+    gist = (p.tldr or p.summary)[:260].replace("\n", " ")
     return f"{p.arxiv_id} | {p.year or '?'} | {p.title[:110]} | {gist} | score {p.relevance_score:.2f}"
 
 
@@ -166,8 +166,8 @@ def search_papers(
         head += "\nsource problems: " + "; ".join(errors)
     if not ranked:
         return head + "\nNo papers found. Try different keywords."
-    rows = "\n".join(_row(p) for p in ranked[:12])
-    return f"{head}\nshowing top {min(12, len(ranked))} of {len(ranked)} (id | year | title | tl;dr | score):\n{rows}"
+    rows = "\n".join(_row(p) for p in ranked[:15])
+    return f"{head}\nshowing top {min(15, len(ranked))} of {len(ranked)} (id | year | title | tl;dr | score):\n{rows}"
 
 
 @tool
