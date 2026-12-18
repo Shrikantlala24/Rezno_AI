@@ -8,11 +8,11 @@ never sinks a whole search.
 import logging
 import os
 import re
-import time
 from typing import Dict, List, Tuple
 
 import requests
 
+import s2
 from models import ArxivPaper
 
 logger = logging.getLogger(__name__)
@@ -29,28 +29,13 @@ def _strip_version(arxiv_id: str) -> str:
 
 
 def search_semantic_scholar(query: str, limit: int = 40) -> SourceResult:
-    """Semantic Scholar relevance search. Set S2_API_KEY for a dedicated rate limit."""
-    headers = dict(_UA)
-    if os.environ.get("S2_API_KEY"):
-        headers["x-api-key"] = os.environ["S2_API_KEY"]
-    params = {"query": query, "limit": min(limit, 100), "fields": S2_FIELDS}
-    url = "https://api.semanticscholar.org/graph/v1/paper/search"
-    last_error = "unknown error"
-    for attempt in range(2):
-        try:
-            resp = requests.get(url, params=params, headers=headers, timeout=TIMEOUT)
-            if resp.status_code == 429:
-                last_error = "rate limited (set S2_API_KEY for a higher limit)"
-                time.sleep(1.5)
-                continue
-            resp.raise_for_status()
-            papers = [p for p in (_s2_to_paper(i) for i in resp.json().get("data", [])) if p]
-            return papers, None
-        except Exception as exc:  # network, JSON, HTTP errors
-            last_error = str(exc)
-            break
-    logger.warning("semantic scholar failed: %s", last_error)
-    return [], f"Semantic Scholar: {last_error}"
+    """Semantic Scholar relevance search through the shared client (key, backoff, cache)."""
+    try:
+        data = s2.get("/paper/search", {"query": query, "limit": min(limit, 100), "fields": S2_FIELDS})
+    except s2.S2Error as exc:
+        logger.warning("semantic scholar failed: %s", exc)
+        return [], f"Semantic Scholar: {exc}"
+    return [p for p in (_s2_to_paper(i) for i in data.get("data", [])) if p], None
 
 
 def _s2_to_paper(item: Dict) -> ArxivPaper | None:

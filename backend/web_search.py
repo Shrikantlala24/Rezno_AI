@@ -1,5 +1,9 @@
-"""web_search.py
-Wraps Tavily search. One function in, list of raw result dicts out.
+"""web_search.py: web tools for the agent.
+
+Tavily is the primary provider for all three tools: search, extract (read given URLs) and crawl
+(follow links from a start page). Each returns a plain dict with an `error` field instead of raising,
+so a failing call never crashes the agent loop. DuckDuckGo remains only as a last-resort fallback for
+search when Tavily is unavailable.
 """
 
 import os
@@ -86,31 +90,156 @@ def _fallback_ddg_search(query: str) -> Dict:
         return _fallback_http_search(query)
 
 
-def web_search(query_list: List[str], search_depth: str = "advanced") -> List[Dict]:
-    """Run web search for each query in query_list.
+# Keep what reaches the model small; the full text is not needed to decide what to do next.
+SNIPPET_CHARS = 600
+EXTRACT_CHARS = 3500
+CRAWL_PAGE_CHARS = 800
 
-    Uses TavilyClient if TAVILY_API_KEY is configured, else falls back to DuckDuckGo/HTTP search.
-    Returns a list of result dicts (one per query).
-    """
-    api_key = os.environ.get("TAVILY_API_KEY")
-    if api_key:
+
+def _client():
+    """A Tavily client, or None when no key is configured."""
+    key = os.environ.get("TAVILY_API_KEY")
+    if not key:
+        return None
+    from tavily import TavilyClient
+
+    return TavilyClient(key)
+
+
+def _clip(text: str | None, n: int) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+
+
+def provider() -> str:
+    return "Tavily" if os.environ.get("TAVILY_API_KEY") else "DuckDuckGo"
+
+
+def search(
+    query: str,
+    max_results: int = 5,
+    topic: str = "general",
+    time_range: str | None = None,
+    include_domains: List[str] | None = None,
+) -> Dict:
+    """Web search through Tavily (advanced depth). Falls back to DuckDuckGo if Tavily fails."""
+    client = _client()
+    if client is not None:
         try:
-            from tavily import TavilyClient  # type: ignore
+            kwargs: Dict = dict(
+                query=query,
+                search_depth="advanced",
+                max_results=max(1, min(int(max_results), 10)),
+                topic=topic if topic in ("general", "news", "finance") else "general",
+                include_favicon=True,
+                include_usage=True,
+                timeout=45,
+            )
+            if time_range in ("day", "week", "month", "year"):
+                kwargs["time_range"] = time_range
+            if include_domains:
+                kwargs["include_domains"] = include_domains
+            res = client.search(**kwargs)
+            return {
+                "provider": "Tavily",
+                "error": None,
+                "usage": res.get("usage"),
+                "results": [
+                    {
+                        "title": r.get("title", ""),
+                        "url": r.get("url", ""),
+                        "content": _clip(r.get("content"), SNIPPET_CHARS),
+                        "score": r.get("score"),
+                    }
+                    for r in res.get("results", [])
+                ],
+            }
+        except Exception as exc:  # network, auth, credits, rate limit
+            tavily_error = f"{exc.__class__.__name__}: {exc}"
+    else:
+        tavily_error = "TAVILY_API_KEY is not set"
+    # Last resort so a Tavily outage does not leave the agent blind.
+    fallback = _fallback_ddg_search(query)
+    return {
+        "provider": "DuckDuckGo",
+        "error": f"Tavily unavailable ({tavily_error[:140]}); used DuckDuckGo",
+        "usage": None,
+        "results": [
+            {"title": r.get("title", ""), "url": r.get("url", ""), "content": _clip(r.get("content"), SNIPPET_CHARS), "score": None}
+            for r in (fallback.get("results") or [])[:max_results]
+        ],
+    }
 
-            client = TavilyClient(api_key=api_key)
-            web_results = []
-            for query in query_list:
-                try:
-                    res = client.search(
-                        query=query, search_depth=search_depth, include_answer=True
-                    )
-                    web_results.append(res)
-                except Exception as e:
-                    print(f"[web_search] Tavily query failed: {query!r} -> {e}")
-                    web_results.append(_fallback_ddg_search(query))
-            return web_results
-        except Exception as e:
-            print(f"[web_search] TavilyClient initialization failed: {e}")
 
-    # Fallback when Tavily key is not set
-    return [_fallback_ddg_search(q) for q in query_list]
+def extract(urls: List[str], query: str | None = None) -> Dict:
+    """Read the full text of specific URLs through Tavily extract (advanced depth)."""
+    client = _client()
+    if client is None:
+        return {"provider": "Tavily", "error": "TAVILY_API_KEY is not set", "results": [], "failed": list(urls), "usage": None}
+    try:
+        kwargs: Dict = dict(
+            urls=urls[:5], extract_depth="advanced", include_favicon=True, include_usage=True, timeout=60
+        )
+        if query:
+            kwargs["query"] = query
+            kwargs["chunks_per_source"] = 3
+        res = client.extract(**kwargs)
+        return {
+            "provider": "Tavily",
+            "error": None,
+            "usage": res.get("usage"),
+            "results": [
+                {"url": r.get("url", ""), "content": _clip(r.get("raw_content"), EXTRACT_CHARS), "chars": len(r.get("raw_content") or "")}
+                for r in res.get("results", [])
+            ],
+            "failed": [f.get("url", "") if isinstance(f, dict) else str(f) for f in res.get("failed_results", [])],
+        }
+    except Exception as exc:
+        return {"provider": "Tavily", "error": f"{exc.__class__.__name__}: {exc}", "results": [], "failed": list(urls), "usage": None}
+
+
+def crawl(
+    url: str,
+    instructions: str | None = None,
+    limit: int = 10,
+    max_depth: int = 2,
+    max_breadth: int = 10,
+) -> Dict:
+    """Follow links from a start page through Tavily crawl and return the pages it read."""
+    client = _client()
+    if client is None:
+        return {"provider": "Tavily", "error": "TAVILY_API_KEY is not set", "results": [], "usage": None}
+    try:
+        kwargs: Dict = dict(
+            url=url,
+            limit=max(1, min(int(limit), 20)),
+            max_depth=max(1, min(int(max_depth), 3)),
+            max_breadth=max(1, min(int(max_breadth), 20)),
+            extract_depth="advanced",
+            include_favicon=True,
+            include_usage=True,
+            timeout=120,
+        )
+        if instructions:
+            kwargs["instructions"] = instructions
+        res = client.crawl(**kwargs)
+        return {
+            "provider": "Tavily",
+            "error": None,
+            "usage": res.get("usage"),
+            "results": [
+                {"url": r.get("url", ""), "content": _clip(r.get("raw_content"), CRAWL_PAGE_CHARS)}
+                for r in res.get("results", [])
+            ],
+        }
+    except Exception as exc:
+        return {"provider": "Tavily", "error": f"{exc.__class__.__name__}: {exc}", "results": [], "usage": None}
+
+
+def web_search(query_list: List[str], search_depth: str = "advanced") -> List[Dict]:
+    """Backward-compatible wrapper used by the old pipeline: one Tavily-shaped dict per query."""
+    out = []
+    for q in query_list:
+        r = search(q)
+        out.append({"query": q, "answer": None, "results": r["results"]})
+    return out

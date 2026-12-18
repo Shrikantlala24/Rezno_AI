@@ -280,13 +280,13 @@ _TOOL_LABELS = {
     "build_graph": "Building concept graph",
     "get_citations": "Looking up citations",
     "web_search": "Searching the web",
+    "extract_webpages": "Reading web pages",
+    "crawl_website": "Crawling a site",
 }
 
 
 def _message_text(message: Any) -> str:
-    text = message.text
-    text = text() if callable(text) else text
-    return str(text).strip()
+    return str(message.text).strip()
 
 
 def run_agent_turn(req: AgentRequest, emit: Callable[[dict], None]) -> dict[str, Any]:
@@ -294,11 +294,12 @@ def run_agent_turn(req: AgentRequest, emit: Callable[[dict], None]) -> dict[str,
     from langgraph.errors import GraphRecursionError
     from langgraph.types import Command
 
-    from agent import get_agent
+    from agent import finalize, get_agent
 
     agent = get_agent()
     settings = req.settings.model_dump()
-    if req.resume == "always":
+    # One yes covers the rest of this turn, so a multi-step web lookup is not asked about again and again.
+    if req.resume in ("allow", "always"):
         settings["allow_web"] = True
     claims: list[dict[str, str]] = []
     flags: dict[str, bool] = {}
@@ -309,8 +310,11 @@ def run_agent_turn(req: AgentRequest, emit: Callable[[dict], None]) -> dict[str,
             "settings": settings,
             "claims": claims,
             "flags": flags,
+            # Shared across the turn's tool calls (LangChain copies config per call, so create it up front).
+            "web_seen": set(),
+            "search_seen": {},
         },
-        "recursion_limit": 24,
+        "recursion_limit": int(os.environ.get("AGENT_STEP_LIMIT", "24")),
     }
     if req.resume:
         payload: Any = Command(resume=req.resume)
@@ -335,7 +339,7 @@ def run_agent_turn(req: AgentRequest, emit: Callable[[dict], None]) -> dict[str,
                     message = messages[-1]
                     if message.tool_calls:
                         for call in message.tool_calls:
-                            if call["name"] != "web_search":
+                            if call["name"] not in ("web_search", "extract_webpages", "crawl_website"):
                                 used_papers = True
                             emit(
                                 {
@@ -360,7 +364,9 @@ def run_agent_turn(req: AgentRequest, emit: Callable[[dict], None]) -> dict[str,
                             }
                         )
     except GraphRecursionError:
-        raise RuntimeError("The agent hit its step limit before finishing. Try a narrower question.")
+        # Answer from what was gathered instead of throwing the whole turn away.
+        emit({"type": "progress", "line": "Step limit reached, answering from what was found"})
+        final_text = finalize(agent, config)
 
     return {
         "content": "" if approval else final_text,
