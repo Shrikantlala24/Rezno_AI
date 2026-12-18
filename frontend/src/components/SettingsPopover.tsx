@@ -2,13 +2,23 @@ import { ChevronRight, Settings, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApprovalCard } from "@/components/agents/approval-card";
 import { CopyButton } from "@/components/motion/copy-button";
+import {
+  MultiSelect,
+  MultiSelectContent,
+  MultiSelectEmpty,
+  MultiSelectInput,
+  MultiSelectItem,
+  MultiSelectList,
+  MultiSelectTrigger,
+  MultiSelectValue,
+} from "@/components/motion/multi-select";
 import { RangeSlider } from "@/components/motion/range-slider";
 import { Switch } from "@/components/motion/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Tooltip } from "@/components/motion/tooltip";
 import { selectCurrentRun, useApp } from "../store";
 import { cn, focusRing, iconBtn } from "../lib/ui";
-import type { ResponseLength } from "../types";
+import type { ResponseLength, SourceKey } from "../types";
 
 // Stable reference: a fresh [] per store read would re-render forever when there is no run.
 const NO_IDS: string[] = [];
@@ -54,6 +64,43 @@ const LENGTHS: { value: ResponseLength; label: string; hint: string }[] = [
   { value: "standard", label: "Standard", hint: "3–5 sentences · balanced evidence." },
   { value: "detailed", label: "Detailed", hint: "5–8 sentences · expanded evidence." },
 ];
+
+const SOURCES: { value: SourceKey; label: string }[] = [
+  { value: "arxiv", label: "arXiv" },
+  { value: "semantic_scholar", label: "Semantic Scholar" },
+  { value: "openalex", label: "OpenAlex" },
+];
+
+function SourcesSection() {
+  const sources = useApp((s) => s.settings.sources);
+  const setSetting = useApp((s) => s.setSetting);
+  return (
+    <div>
+      <p className={sectionLabel}>Sources</p>
+      <MultiSelect
+        value={sources}
+        // At least one database always stays on, so a search can never be empty by choice.
+        onValueChange={(v) => v.length > 0 && setSetting("sources", v as SourceKey[])}
+      >
+        <MultiSelectTrigger>
+          <MultiSelectValue placeholder="Choose sources" />
+          <MultiSelectInput aria-label="Search sources" />
+        </MultiSelectTrigger>
+        <MultiSelectContent>
+          <MultiSelectList ariaLabel="Sources">
+            {SOURCES.map((o) => (
+              <MultiSelectItem key={o.value} value={o.value} textValue={o.label}>
+                {o.label}
+              </MultiSelectItem>
+            ))}
+            <MultiSelectEmpty>No source found.</MultiSelectEmpty>
+          </MultiSelectList>
+        </MultiSelectContent>
+      </MultiSelect>
+      <p className={helpText}>Databases a search may use. At least one stays on.</p>
+    </div>
+  );
+}
 
 function ResponseSection() {
   const length = useApp((s) => s.settings.response_length);
@@ -240,11 +287,12 @@ export function SettingsPopover() {
             <p className="mt-1 text-xs uppercase tracking-[0.09em] text-[var(--muted-foreground)]">
               search · response · session
             </p>
+            <SourcesSection />
             <p className={sectionLabel}>Search controls</p>
             <Slider label="Papers per source" field="per_query" min={10} max={100} step={10}
               hint="How many results to ask each database for (arXiv, Semantic Scholar, OpenAlex)." />
-            <Slider label="Papers kept per search" field="top_k" min={10} max={50} step={5}
-              hint="How many of the merged, ranked papers go into the paper table." />
+            <Slider label="Papers per table" field="top_k" min={10} max={50} step={5}
+              hint="How many of the merged, ranked papers go into each paper table." />
             <ResponseSection />
             <AgentSection />
             <SessionSection />

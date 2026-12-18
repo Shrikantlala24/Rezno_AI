@@ -6,7 +6,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import { createHighlighter, type Highlighter } from "shiki";
+import type { Highlighter } from "shiki";
 import { cn } from "@/lib/utils";
 
 export type AgentCodeLanguage =
@@ -68,10 +68,13 @@ function storeTokens(key: string, lines: AgentCodeTokenLines) {
 
 function getAgentCodeHighlighter() {
   if (!agentCodeHighlighter) {
-    agentCodeHighlighter = createHighlighter({
-      themes: [LIGHT_THEME, DARK_THEME],
-      langs: ["bash", "diff", "json", "tsx", "typescript"],
-    });
+    // Loaded on first use so the highlighter stays out of the main bundle.
+    agentCodeHighlighter = import("shiki").then(({ createHighlighter }) =>
+      createHighlighter({
+        themes: [LIGHT_THEME, DARK_THEME],
+        langs: ["bash", "diff", "json", "tsx", "typescript"],
+      }),
+    );
     // A failed load is not kept, so the next block tries again.
     agentCodeHighlighter.catch(() => {
       agentCodeHighlighter = null;

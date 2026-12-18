@@ -260,6 +260,9 @@ class AgentSettings(BaseModel):
     top_k: int = Field(20, ge=1, le=100)
     response_length: ResponseLength = "standard"
     allow_web: bool = False
+    sources: list[Literal["arxiv", "semantic_scholar", "openalex"]] = Field(
+        default_factory=lambda: ["arxiv", "semantic_scholar", "openalex"], min_length=1
+    )
 
 
 class AgentRequest(BaseModel):

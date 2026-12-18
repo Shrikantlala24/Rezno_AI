@@ -21,3 +21,8 @@ Vite/React/TypeScript SPA. See README.md for run instructions.
   `/api/chat` for reference; the UI no longer uses it.
 - Paper sources: arXiv, Semantic Scholar, OpenAlex (`backend/sources.py`), merged and deduplicated. Set `S2_API_KEY`
   (free) in `backend/.env`, otherwise Semantic Scholar rate-limits (HTTP 429) and the UI shows a banner.
+- beUI copies we patched (the installer skips files that already exist, so these survive re-installs): `motion/table`
+  (`w-full` on the table, header height capped at 44px, tighter padding), `motion/alert` (success/warning use the
+  `--success`/`--warning` tokens, not raw palette colors), `agents/agent-code` (loads shiki lazily so it stays out of
+  the main bundle). The paper table is a virtualized beUI `Table` with fixed-height rows; screening, notes and
+  citation chaining open in a beUI `Drawer`. On screens under 900px the whole workspace is a drawer (`App.tsx`).

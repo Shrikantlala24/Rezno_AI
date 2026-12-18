@@ -3,6 +3,7 @@ export type ScreenStatus = "unreviewed" | "keep" | "maybe" | "skip";
 export type Intent = "new_search" | "follow_up_grounded" | "follow_up_general" | "agent";
 export type ResponseLength = "brief" | "standard" | "detailed";
 export type SearchStatus = "success" | "partial_results" | "no_results" | "search_error";
+export type SourceKey = "arxiv" | "semantic_scholar" | "openalex";
 export type TabKey = "papers" | "graph" | "compare";
 
 export interface Claim {
@@ -44,6 +45,8 @@ export interface ToolCall {
   artifact_id?: string;
   view?: "graph";
   sources?: Record<string, number>;
+  /** Plain-text detail of what the step did, shown when the card is opened. */
+  output?: string;
 }
 
 export interface Message {
@@ -127,6 +130,8 @@ export interface Settings {
   response_length: ResponseLength;
   /** Remember consent for live web search so the agent stops asking. */
   allow_web: boolean;
+  /** Databases a search may use. */
+  sources: SourceKey[];
 }
 
 export interface TurnResult {

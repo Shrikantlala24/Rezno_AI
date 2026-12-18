@@ -49,7 +49,7 @@ export function Header() {
             Research Agent
           </h1>
           <p className="mt-2 text-xs uppercase tracking-[0.11em] text-[var(--muted-foreground)]">
-            arXiv retrieval · ranking · synthesis · citation intelligence
+            paper retrieval · ranking · synthesis · citation intelligence
           </p>
         </div>
       </div>

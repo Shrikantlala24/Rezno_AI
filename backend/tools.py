@@ -80,7 +80,8 @@ def search_papers(
         sources: Any of "arxiv", "semantic_scholar", "openalex". Leave empty for all three.
     """
     thread_id, emit, settings, _ = _ctx(config)
-    wanted = sources or ["arxiv", "semantic_scholar", "openalex"]
+    allowed = settings.get("sources") or ["arxiv", "semantic_scholar", "openalex"]
+    wanted = [s for s in (sources or allowed) if s in allowed] or list(allowed)
     limit = max(10, min(int(settings.get("per_query", 40)), 100))
     keep = max(int(settings.get("top_k", 20)), 5)
     emit({"type": "progress", "line": f"Searching {len(wanted)} sources for “{query}”"})
@@ -126,9 +127,14 @@ def search_papers(
     }
     artifacts.save(thread_id, art)
     emit({"type": "artifact", "artifact": artifact_to_ui(art)})
+    breakdown = "\n".join(
+        f"{name}: " + (f"failed ({next((e.split(': ', 1)[1] for e in errors if e.startswith(name + ':')), 'error')})" if n == 0 and any(e.startswith(name + ":") for e in errors) else f"{n} papers")
+        for name, n in counts.items()
+    )
     _card(
         emit, tool_call_id, "Searched papers", f"{len(ranked)} papers",
         count=len(ranked), artifact_id=art["id"], query=query, sources=counts,
+        output=f"query: {query}\n{breakdown}\nmerged {sum(counts.values())} results, kept the top {len(ranked)} by similarity",
     )
 
     head = f"artifact_id: {art['id']}\nfound: " + ", ".join(f"{n} {c}" for n, c in counts.items())
@@ -154,7 +160,7 @@ def read_paper(
         for raw in art.get("papers", []):
             if raw["arxiv_id"].startswith(paper_id.strip()) or paper_id.strip().startswith(raw["arxiv_id"]):
                 p = RankedPaper(**raw)
-                _card(emit, tool_call_id, "Read paper", p.title[:70], artifact_id=art["id"])
+                _card(emit, tool_call_id, "Read paper", p.title[:70], artifact_id=art["id"], output=f"{p.title}\n{p.arxiv_id} · {p.year}")
                 return (
                     f"{p.title}\nid: {p.arxiv_id} | year: {p.year} | venue: {p.venue} | "
                     f"citations: {p.citation_count}\nauthors: {', '.join(p.authors[:8])}\n"
@@ -223,12 +229,16 @@ def analyze_papers(
     cfg.setdefault("claims", []).extend(
         {k: c[k] for k in ("claim", "arxiv_id", "supporting_sentence")} for c in verified
     )
-    _card(emit, tool_call_id, "Analyzed papers", f"{len(verified)}/{len(claims)} claims verified", artifact_id=art["id"])
     lines = [
         f"- [{c['arxiv_id']}] {c['claim']} (quote: \"{c['supporting_sentence']}\") "
         + ("VERIFIED" if c["verified"] else "UNVERIFIED, do not quote")
         for c in claims
     ]
+    short = "\n".join(f"{'✓' if c['verified'] else '✗'} [{c['arxiv_id']}] {c['claim'][:110]}" for c in claims)
+    _card(
+        emit, tool_call_id, "Analyzed papers", f"{len(verified)}/{len(claims)} claims verified",
+        artifact_id=art["id"], output=short or "No claims extracted.",
+    )
     return f"SUMMARY: {art['synthesis']['summary']}\nCLAIMS:\n" + "\n".join(lines)
 
 
@@ -263,6 +273,7 @@ def build_graph(
     _card(
         emit, tool_call_id, "Built concept graph", f"{len(graph.nodes)} nodes, {len(graph.edges)} edges",
         artifact_id=art["id"], view="graph",
+        output=f"{len(graph.nodes)} nodes, {len(graph.edges)} edges\nconcepts: {', '.join(concepts[:12])}",
     )
     return f"Graph built ({len(graph.nodes)} nodes, {len(graph.edges)} edges). Concepts: {', '.join(concepts[:20])}"
 
@@ -282,7 +293,10 @@ def get_citations(
         _card(emit, tool_call_id, "Looked up citations", "unavailable")
         return f"Citation lookup failed ({exc.__class__.__name__}). Semantic Scholar may be rate limited."
     refs, cites = data["references"], data["citations"]
-    _card(emit, tool_call_id, "Looked up citations", f"{len(refs)} references, {len(cites)} citing")
+    _card(
+        emit, tool_call_id, "Looked up citations", f"{len(refs)} references, {len(cites)} citing",
+        output="\n".join(f"- {i['title'][:90]} ({i['year']})" for i in (refs[:3] + cites[:3])) or "No citation data.",
+    )
 
     def fmt(items: list) -> str:
         return "\n".join(f"- {i['title']} ({i['year']}) {i['arxiv_id']}" for i in items[:8]) or "(none)"
@@ -315,7 +329,10 @@ def web_search(
         for r in item.get("results", [])[:4]:
             snippets.append(f"- {r.get('title')} ({r.get('url')}): {(r.get('content') or '')[:300]}")
     cfg.setdefault("flags", {})["used_web"] = True
-    _card(emit, tool_call_id, "Searched the web", f"{len(snippets)} results via {provider}")
+    _card(
+        emit, tool_call_id, "Searched the web", f"{len(snippets)} results via {provider}",
+        output=f"query: {query}\n" + "\n".join(x[:140] for x in snippets[:5]),
+    )
     return "\n".join(snippets) or "No web results."
 
 

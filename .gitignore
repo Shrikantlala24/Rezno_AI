@@ -25,3 +25,5 @@ Version_1/
 
 # Local agent database (threads, artifacts)
 backend/data/
+runs/
+evals_aarri/bench/

@@ -5,7 +5,7 @@ export interface AgentPayload {
   /** A new question, or `resume` to answer an approval the agent is waiting on. */
   question?: string;
   resume?: "allow" | "always" | "deny";
-  settings: Pick<Settings, "per_query" | "top_k" | "response_length" | "allow_web">;
+  settings: Pick<Settings, "per_query" | "top_k" | "response_length" | "allow_web" | "sources">;
 }
 
 interface StreamHandlers {

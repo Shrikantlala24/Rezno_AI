@@ -23,7 +23,8 @@ const toggle = (list: string[], id: string) =>
 
 export const MAX_RUNS_STORED = MAX_RUNS;
 
-const ID = String.raw`(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?`;
+// arXiv ids, plus the "s2-…" / "oa-…" ids the backend gives papers that have no arXiv id.
+const ID = String.raw`(?:(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?|(?:s2|oa)-[A-Za-z0-9]+)`;
 /** Matches "[id]" and grouped "[id1, id2]" citation markers. */
 export const CITATION_MARKER = new RegExp(String.raw`\[(${ID}(?:\s*[,;]\s*${ID})*)\]`, "g");
 
@@ -59,6 +60,8 @@ interface AppState {
   threadId: string;
 
   // ephemeral UI
+  /** On narrow screens the workspace opens as a drawer over the chat. */
+  workspaceOpen: boolean;
   activeTab: TabKey;
   isThinking: boolean;
   thinkingLabel: string;
@@ -87,6 +90,7 @@ interface AppState {
   selectRun: (id: string) => void;
   /** Open a paper table (or its graph) from a chat card. */
   openArtifact: (id: string, view?: "graph") => void;
+  setWorkspaceOpen: (open: boolean) => void;
   toggleThinking: () => void;
   togglePaper: (id: string) => void;
   toggleCitations: (id: string) => void;
@@ -95,7 +99,7 @@ interface AppState {
   setNote: (arxivId: string, note: string) => void;
   fetchCitationsFor: (arxivId: string) => Promise<void>;
   addCitationPaper: (sourceId: string, index: number) => void;
-  downloadBibtex: () => Promise<void>;
+  downloadBibtex: (ids?: string[]) => Promise<void>;
   /** Drop all but the newest runs to make room for new searches. */
   freeUpRuns: (keep?: number) => void;
   clearSession: () => void;
@@ -119,10 +123,11 @@ export const useApp = create<AppState>()(
         messages: [],
         runs: [],
         selectedRunId: "",
-        settings: { per_query: 40, top_k: 20, num_queries: 4, response_length: "standard", allow_web: false },
+        settings: { per_query: 40, top_k: 20, num_queries: 4, response_length: "standard", allow_web: false, sources: ["arxiv", "semantic_scholar", "openalex"] },
         dark: false,
         threadId: uid(),
 
+        workspaceOpen: false,
         activeTab: "papers",
         isThinking: false,
         thinkingLabel: "Thinking…",
@@ -195,7 +200,9 @@ export const useApp = create<AppState>()(
           set((s) => ({
             selectedRunId: s.runs.some((r) => r.id === id) ? id : s.selectedRunId,
             activeTab: view === "graph" ? "graph" : "papers",
+            workspaceOpen: true,
           })),
+        setWorkspaceOpen: (workspaceOpen) => set({ workspaceOpen }),
         toggleThinking: () => set((s) => ({ thinkingOpen: !s.thinkingOpen })),
         togglePaper: (id) => set((s) => ({ expandedPapers: toggle(s.expandedPapers, id) })),
         toggleCitations: (id) =>
@@ -264,11 +271,12 @@ export const useApp = create<AppState>()(
           get().notify(`Added ${entry.arxiv_id} to the workspace.`, "success");
         },
 
-        downloadBibtex: async () => {
+        downloadBibtex: async (ids) => {
           const run = currentRun();
-          if (!run?.papers.length) return get().notify("No papers to export yet.");
+          const papers = ids?.length ? (run?.papers ?? []).filter((p) => ids.includes(p.arxiv_id)) : (run?.papers ?? []);
+          if (!run || !papers.length) return get().notify("No papers to export yet.");
           try {
-            const text = await fetchBibtex(run.papers);
+            const text = await fetchBibtex(papers);
             const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
             const a = Object.assign(document.createElement("a"), {
               href: url,
@@ -313,11 +321,19 @@ export const useApp = create<AppState>()(
     },
     {
       name: "rezno-session",
-      version: 2,
+      version: 3,
       // v2: the agent searches several sources, so the old retrieval defaults (10 / 5) are too small.
       migrate: (persisted) => {
         const old = persisted as { settings?: Settings };
-        return { ...old, settings: { ...old.settings, per_query: 40, top_k: 20 } } as never;
+        return {
+          ...old,
+          settings: {
+            ...old.settings,
+            per_query: 40,
+            top_k: 20,
+            sources: ["arxiv", "semantic_scholar", "openalex"],
+          },
+        } as never;
       },
       partialize: (s) => ({
         messages: s.messages,
@@ -362,6 +378,7 @@ async function runTurn(question: string, opts: { resume?: "allow" | "always" | "
           top_k: settings.top_k,
           response_length: settings.response_length,
           allow_web: settings.allow_web,
+          sources: settings.sources,
         },
       },
       {

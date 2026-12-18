@@ -1,12 +1,16 @@
-import { ChevronDown, Download, FileText, Link as LinkIcon, Search } from "lucide-react";
-import { useState } from "react";
+import { FileText, Link as LinkIcon, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Sparkline } from "@/components/charts/sparkline";
+import { DownloadButton } from "@/components/motion/download-button";
+import { Drawer } from "@/components/motion/drawer";
+import { Table, type TableColumn } from "@/components/motion/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { AnimatedBadge } from "@/components/motion/animated-badge";
 import { Collapsible, CollapsibleContent, CollapsibleIndicator, CollapsibleTrigger } from "@/components/motion/collapsible";
+import { useMedia } from "../lib/use-media";
 import { selectCurrentRun, useApp } from "../store";
-import { cn, disclosureBtn, emptyIcon, eyebrow, focusRing, insetPanel, spinner, textBtn } from "../lib/ui";
+import { cn, disclosureBtn, emptyIcon, focusRing, insetPanel, spinner, textBtn } from "../lib/ui";
 import type { CitationEntry, Paper, ScreenStatus } from "../types";
-
-const pillBase = `h-8 rounded-full border px-4 text-xs uppercase tracking-[0.08em] transition-colors duration-150 ${focusRing}`;
 
 const badgeStatus = {
   keep: "success",
@@ -19,23 +23,16 @@ function ScreeningControls({ paper }: { paper: Paper }) {
   const setStatus = useApp((s) => s.setStatus);
   const options: [ScreenStatus, string][] = [["keep", "Keep"], ["maybe", "Maybe"], ["skip", "Skip"]];
   return (
-    <div className="mt-[12px] flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {options.map(([value, label]) => (
-          <button
-            key={value}
-            onClick={() => setStatus(paper.arxiv_id, value)}
-            className={cn(
-              pillBase,
-              paper.status === value
-                ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]"
-                : "border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)]",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Tabs<ScreenStatus> value={paper.status} onValueChange={(v) => setStatus(paper.arxiv_id, v)} variant="segment">
+        <TabsList aria-label={`Screening for ${paper.title}`}>
+          {options.map(([value, label]) => (
+            <TabsTrigger key={value} value={value}>
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       <AnimatedBadge status={badgeStatus[paper.status]} size="sm" showIcon={paper.status !== "unreviewed"}>
         screening · {paper.status}
       </AnimatedBadge>
@@ -140,57 +137,8 @@ function CitationPanel({ paper }: { paper: Paper }) {
 
 const isArxivId = (id: string) => /^(\d{4}\.\d{4,5}|[a-z-]+(\.[A-Z]{2})?\/\d{7})/.test(id);
 
-/** Screening, notes and citation chaining for one paper (shown when its row is opened). */
-function PaperDetails({ paper }: { paper: Paper }) {
-  const setNote = useApp((s) => s.setNote);
-  return (
-    <div className="border-t border-[var(--border)] bg-[var(--secondary)] px-3 pb-4 pt-1">
-      <ScreeningControls paper={paper} />
-      <input
-        name="screening-note"
-        aria-label={`Screening note for ${paper.title}`}
-        autoComplete="off"
-        placeholder="Add a short screening note…"
-        value={paper.note}
-        onChange={(e) => setNote(paper.arxiv_id, e.target.value)}
-        className={`mt-[10px] h-9 w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-hidden ${focusRing}`}
-      />
-      {isArxivId(paper.arxiv_id) ? (
-        <CitationPanel paper={paper} />
-      ) : (
-        <p className="mt-3 text-xs text-[var(--muted-foreground)]">
-          Citation chaining needs an arXiv id, and this paper has none.
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Match score as a ruler: 20 ticks, a taller mark every fifth, filled up to the score. */
-function Ruler({ value }: { value: number }) {
-  const ticks = 20;
-  const filled = Math.round((Math.min(100, Math.max(0, value)) / 100) * ticks);
-  return (
-    <span aria-hidden className="flex h-3 flex-1 items-end gap-[2px]">
-      {Array.from({ length: ticks }, (_, i) => (
-        <span
-          key={i}
-          className={cn(
-            "w-[3px] rounded-[1px]",
-            i % 5 === 4 ? "h-3" : "h-2",
-            i < filled ? "bg-[var(--foreground)]" : "bg-[var(--border)]",
-          )}
-        />
-      ))}
-    </span>
-  );
-}
-
-const GRID =
-  "grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1.5fr)] gap-x-4 gap-y-3 max-[899px]:grid-cols-1";
-
 const linkCls =
-  "-my-2 rounded-sm px-1 py-2 text-xs text-[var(--link)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
+  "rounded-sm px-1 py-1 text-xs text-[var(--link)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
 
 /** Shorten at a word boundary and end with an ellipsis. */
 const clip = (text: string, max: number) => {
@@ -205,81 +153,69 @@ const gistOf = (p: Paper): { label: string; text: string } =>
     ? { label: "TL;DR", text: p.tldr }
     : { label: "Opens with", text: clip(p.summary.split(/(?<=[.!?])\s/)[0] ?? p.summary, 150) };
 
-function PaperTableRow({ paper, index }: { paper: Paper; index: number }) {
-  const open = useApp((s) => s.expandedPapers.includes(paper.arxiv_id));
-  const toggle = useApp((s) => s.togglePaper);
-  const meta = [paper.year ?? paper.published.slice(0, 4), paper.sources?.join(" · "), paper.citation_count != null ? `${paper.citation_count.toLocaleString()} citations` : ""]
-    .filter(Boolean)
-    .join("  ·  ");
-  const match = Math.round(paper.relevance_score * 100);
-  const gist = gistOf(paper);
+/** Match score as a ruler: 20 ticks, a taller mark every fifth, filled up to the score. */
+function Ruler({ value }: { value: number }) {
+  const ticks = 20;
+  const filled = Math.round((Math.min(100, Math.max(0, value)) / 100) * ticks);
   return (
-    <div role="row" className="border-t border-[var(--border)] first:border-t-0">
-      <div className={cn(GRID, "px-3 py-3")}>
-        <div role="cell" className="min-w-0">
-          <p className="text-sm font-medium leading-snug text-[var(--foreground)]">
-            <span className="mr-1 tabular-nums text-[var(--muted-foreground)]">{index + 1}.</span>
-            <a href={paper.abs_url || undefined} target="_blank" rel="noreferrer" className="break-words hover:underline">
-              {paper.title}
-            </a>
-          </p>
-          <p className="mt-1 text-xs text-[var(--muted-foreground)]">{meta}</p>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground)]">{paper.author_line}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-            {paper.abs_url && (
-              <a href={paper.abs_url} target="_blank" rel="noreferrer" aria-label={`Abstract page for ${paper.title} (opens in a new tab)`} className={linkCls}>
-                Abstract
-              </a>
-            )}
-            {paper.pdf_url && (
-              <a href={paper.pdf_url} target="_blank" rel="noreferrer" aria-label={`PDF for ${paper.title} (opens in a new tab)`} className={linkCls}>
-                PDF
-              </a>
-            )}
-            {paper.doi && (
-              <a href={`https://doi.org/${paper.doi}`} target="_blank" rel="noreferrer" aria-label={`DOI for ${paper.title} (opens in a new tab)`} className={linkCls}>
-                DOI
-              </a>
-            )}
-            <button
-              type="button"
-              onClick={() => toggle(paper.arxiv_id)}
-              aria-expanded={open}
-              className={cn("ml-auto flex items-center gap-1 rounded-sm px-1 py-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]", focusRing)}
-            >
-              Screen and cite
-              <ChevronDown aria-hidden className={cn("size-3 transition-transform", open && "rotate-180")} />
-            </button>
-          </div>
-        </div>
-        <div role="cell" className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-sm tabular-nums text-[var(--foreground)]">{match}%</span>
-            <span className="text-xs text-[var(--muted-foreground)]">match</span>
-            <Ruler value={match} />
-            {paper.status !== "unreviewed" && (
-              <AnimatedBadge status={badgeStatus[paper.status]} size="sm" showIcon>
-                {paper.status}
-              </AnimatedBadge>
-            )}
-          </div>
-          <p className="mt-2 text-[13px] leading-relaxed text-[var(--foreground)]">
-            <span className="mr-1 text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">{gist.label}</span>
-            {gist.text}
-          </p>
-        </div>
-        <div role="cell" className="min-w-0">
-          <span className="mb-1 hidden text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)] max-[899px]:block">Abstract</span>
-          <p className={cn("text-xs leading-relaxed text-[var(--muted-foreground)]", open ? "" : "line-clamp-6")}>{paper.summary}</p>
-        </div>
-      </div>
-      {open && <PaperDetails paper={paper} />}
-    </div>
+    <span aria-hidden className="flex h-3 w-full items-end gap-[2px]">
+      {Array.from({ length: ticks }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            "w-[3px] rounded-[1px]",
+            i % 5 === 4 ? "h-3" : "h-2",
+            i < filled ? "bg-[var(--foreground)]" : "bg-[var(--border)]",
+          )}
+        />
+      ))}
+    </span>
   );
 }
 
-type SortKey = "relevance" | "year" | "citations";
-const SORTS: [SortKey, string][] = [["relevance", "Relevance"], ["year", "Newest"], ["citations", "Citations"]];
+/** Everything about one paper, in a side drawer: full abstract, screening, notes and citation chaining. */
+function PaperDetail({ paper }: { paper: Paper }) {
+  const setNote = useApp((s) => s.setNote);
+  const meta = [paper.year ?? paper.published.slice(0, 4), paper.venue, paper.sources?.join(" · "), paper.citation_count != null ? `${paper.citation_count.toLocaleString()} citations` : ""]
+    .filter(Boolean)
+    .join("  ·  ");
+  return (
+    <div className="flex h-full flex-col gap-4 overflow-y-auto p-5">
+      <div>
+        <h3 className="break-words text-base font-semibold leading-snug tracking-[-0.02em] text-[var(--foreground)]">{paper.title}</h3>
+        <p className="mt-2 text-xs text-[var(--muted-foreground)]">{meta}</p>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground)]">{paper.authors.join(", ")}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {paper.abs_url && <a href={paper.abs_url} target="_blank" rel="noreferrer" aria-label={`Abstract page for ${paper.title} (opens in a new tab)`} className={linkCls}>Abstract</a>}
+          {paper.pdf_url && <a href={paper.pdf_url} target="_blank" rel="noreferrer" aria-label={`PDF for ${paper.title} (opens in a new tab)`} className={linkCls}>PDF</a>}
+          {paper.doi && <a href={`https://doi.org/${paper.doi}`} target="_blank" rel="noreferrer" aria-label={`DOI for ${paper.title} (opens in a new tab)`} className={linkCls}>DOI</a>}
+        </div>
+      </div>
+      {paper.tldr && (
+        <p className="text-sm leading-relaxed text-[var(--foreground)]">
+          <span className="mr-1 text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">TL;DR</span>
+          {paper.tldr}
+        </p>
+      )}
+      <p className="text-sm leading-relaxed text-[var(--foreground)]">{paper.summary}</p>
+      <ScreeningControls paper={paper} />
+      <input
+        name="screening-note"
+        aria-label={`Screening note for ${paper.title}`}
+        autoComplete="off"
+        placeholder="Add a short screening note…"
+        value={paper.note}
+        onChange={(e) => setNote(paper.arxiv_id, e.target.value)}
+        className={`h-9 w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-hidden ${focusRing}`}
+      />
+      {isArxivId(paper.arxiv_id) ? (
+        <CitationPanel paper={paper} />
+      ) : (
+        <p className="text-xs text-[var(--muted-foreground)]">Citation chaining needs an arXiv id, and this paper has none.</p>
+      )}
+    </div>
+  );
+}
 
 function SearchingSkeleton() {
   return (
@@ -298,12 +234,140 @@ function SearchingSkeleton() {
   );
 }
 
+const ROW_HEIGHT = 124;
+
+function useTableHeight(rows: number): number {
+  const [vh, setVh] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const on = () => setVh(window.innerHeight);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  // Header (44) plus rows, but never taller than the space left under the toolbar.
+  return Math.max(260, Math.min(rows * ROW_HEIGHT + 44, vh - 360));
+}
+
+/** Papers per year, oldest to newest, for the sparkline above the table. */
+function yearSeries(papers: Paper[]): { data: number[]; labels: string[] } {
+  const years = papers.map((p) => p.year).filter((y): y is number => typeof y === "number");
+  if (years.length < 2) return { data: [], labels: [] };
+  const max = Math.max(...years);
+  const min = Math.max(Math.min(...years), max - 11);
+  const span = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+  return {
+    data: span.map((y) => years.filter((v) => v === y).length),
+    labels: span.map(String),
+  };
+}
+
 export function PapersTab() {
   const run = useApp(selectCurrentRun);
   const download = useApp((s) => s.downloadBibtex);
   const searching = useApp((s) => s.isThinking && s.liveTools.some((t) => t.name === "search_papers" && t.status === "running"));
-  const [sort, setSort] = useState<SortKey>("relevance");
   const [filter, setFilter] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  // On a phone the two text columns get fixed pixel widths, so the table scrolls sideways instead of squeezing.
+  const narrow = useMedia("(max-width: 899px)");
+
+  const needle = filter.trim().toLowerCase();
+  const rows = useMemo(
+    () =>
+      (run?.papers ?? []).filter(
+        (p) => !needle || `${p.title} ${p.author_line} ${p.tldr ?? ""}`.toLowerCase().includes(needle),
+      ),
+    [run?.papers, needle],
+  );
+  const years = useMemo(() => yearSeries(run?.papers ?? []), [run?.papers]);
+  const height = useTableHeight(rows.length);
+
+  const columns = useMemo<TableColumn<Paper>[]>(
+    () => [
+      {
+        key: "title",
+        header: "Paper",
+        width: narrow ? "250px" : "40%",
+        sortable: true,
+        sortValue: (p) => p.title.toLowerCase(),
+        cell: (p) => (
+          <div className="min-w-0 whitespace-normal py-1 pr-2">
+            <p className="line-clamp-2 text-sm font-medium leading-snug text-[var(--foreground)]">
+              <a href={p.abs_url || undefined} target="_blank" rel="noreferrer" className="break-words hover:underline">
+                {p.title}
+              </a>
+            </p>
+            <p className="mt-1 truncate text-xs text-[var(--muted-foreground)]">
+              {[p.author_line, p.citation_count != null ? `${p.citation_count.toLocaleString()} cited` : "", p.sources?.join(" · ")].filter(Boolean).join("  ·  ")}
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2">
+              {p.abs_url && <a href={p.abs_url} target="_blank" rel="noreferrer" aria-label={`Abstract page for ${p.title} (opens in a new tab)`} className={linkCls}>Abstract</a>}
+              {p.pdf_url && <a href={p.pdf_url} target="_blank" rel="noreferrer" aria-label={`PDF for ${p.title} (opens in a new tab)`} className={linkCls}>PDF</a>}
+              {p.doi && <a href={`https://doi.org/${p.doi}`} target="_blank" rel="noreferrer" aria-label={`DOI for ${p.title} (opens in a new tab)`} className={linkCls}>DOI</a>}
+              <button
+                type="button"
+                onClick={() => setDetailId(p.arxiv_id)}
+                aria-label={`Open details for ${p.title}`}
+                className={cn("rounded-sm px-1 py-1 text-xs text-[var(--foreground)] underline-offset-2 hover:underline", focusRing)}
+              >
+                Details
+              </button>
+            </div>
+          </div>
+        ),
+      },
+      {
+        key: "year",
+        header: "Year",
+        width: "76px",
+        align: "right",
+        sortable: true,
+        sortValue: (p) => p.year ?? 0,
+        cell: (p) => <span className="tabular-nums">{p.year ?? "—"}</span>,
+      },
+      {
+        key: "match",
+        header: "Relevance",
+        width: "124px",
+        sortable: true,
+        sortValue: (p) => p.relevance_score,
+        cell: (p) => {
+          const match = Math.round(p.relevance_score * 100);
+          return (
+            <div className="grid gap-1.5 whitespace-normal py-1">
+              <span className="flex items-baseline gap-1.5">
+                <span className="text-sm tabular-nums text-[var(--foreground)]">{match}%</span>
+                <span className="text-xs text-[var(--muted-foreground)]">relevance</span>
+              </span>
+              <Ruler value={match} />
+              {p.status !== "unreviewed" && (
+                <AnimatedBadge status={badgeStatus[p.status]} size="sm" showIcon>
+                  {p.status}
+                </AnimatedBadge>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        key: "summary",
+        header: "Summary",
+        width: narrow ? "280px" : "34%",
+        cell: (p) => {
+          const gist = gistOf(p);
+          return (
+            <div className="min-w-0 whitespace-normal py-1">
+              <p className="line-clamp-2 text-[13px] leading-relaxed text-[var(--foreground)]">
+                <span className="mr-1 text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">{gist.label}</span>
+                {gist.text}
+              </p>
+              <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-[var(--muted-foreground)]">{p.summary}</p>
+            </div>
+          );
+        },
+      },
+    ],
+    [narrow],
+  );
 
   if (searching && (!run || run.papers.length === 0)) return <SearchingSkeleton />;
 
@@ -323,24 +387,23 @@ export function PapersTab() {
     );
   }
 
-  const needle = filter.trim().toLowerCase();
-  const rows = run.papers
-    .filter((p) => !needle || `${p.title} ${p.author_line} ${p.tldr ?? ""}`.toLowerCase().includes(needle))
-    .sort((a, b) =>
-      sort === "year"
-        ? (b.year ?? 0) - (a.year ?? 0)
-        : sort === "citations"
-          ? (b.citation_count ?? -1) - (a.citation_count ?? -1)
-          : b.relevance_score - a.relevance_score,
-    );
   const kept = run.papers.filter((p) => p.status === "keep").length;
+  const detail = run.papers.find((p) => p.arxiv_id === detailId);
+  const exportLabel = selected.length ? `Export ${selected.length} selected` : "Export BibTeX";
 
   return (
     <div className="flex w-full flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
-        <p className="text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
-          {rows.length === run.papers.length ? `${run.papers.length} papers` : `${rows.length} of ${run.papers.length} papers`} · {kept} kept
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-xs uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
+            {rows.length === run.papers.length ? `${run.papers.length} papers` : `${rows.length} of ${run.papers.length} papers`} · {kept} marked keep
+          </p>
+          {years.data.length > 1 && (
+            <div className="w-[120px]" title="Papers per year">
+              <Sparkline data={years.data} labels={years.labels} label="Papers per year" height={24} variant="area" />
+            </div>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative">
             <span className="sr-only">Filter papers</span>
@@ -355,43 +418,39 @@ export function PapersTab() {
               className={`h-9 w-[180px] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] pl-8 pr-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] ${focusRing}`}
             />
           </label>
-          <div role="group" aria-label="Sort papers" className="flex h-9 items-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-0.5">
-            {SORTS.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={sort === key}
-                onClick={() => setSort(key)}
-                className={cn(
-                  "h-full rounded-[calc(var(--radius-md)-2px)] px-2.5 text-xs transition-colors",
-                  sort === key ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
-                  focusRing,
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <button onClick={download} className={textBtn}>
-            <Download className="h-[14px] w-[14px]" />
-            <span>BibTeX</span>
-          </button>
+          <DownloadButton
+            aria-label={exportLabel}
+            labels={{ download: exportLabel, downloading: "Preparing", downloaded: "Saved" }}
+            onDownload={async (report) => {
+              report(0.4);
+              await download(selected);
+              report(1);
+            }}
+          />
         </div>
       </div>
-      <div role="table" aria-label="Papers" className="overflow-clip rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)]">
-        <div role="row" className={cn(GRID, "sticky -top-4 z-10 border-b border-[var(--border)] bg-[var(--secondary)] px-3 py-2 max-[899px]:hidden")}>
-          {["Paper", "Relevance and TL;DR", "Abstract"].map((h) => (
-            <span key={h} role="columnheader" className={eyebrow}>
-              {h}
-            </span>
-          ))}
-        </div>
-        {rows.length ? (
-          rows.map((paper, i) => <PaperTableRow key={paper.arxiv_id} paper={paper} index={i} />)
-        ) : (
-          <p className="px-3 py-6 text-center text-sm text-[var(--muted-foreground)]">No paper matches “{filter}”.</p>
-        )}
-      </div>
+      <Table<Paper>
+        data={rows}
+        columns={columns}
+        getRowId={(p) => p.arxiv_id}
+        selectable
+        selectedRowIds={selected}
+        onSelectionChange={setSelected}
+        defaultSort={{ key: "match", direction: "desc" }}
+        rowHeight={ROW_HEIGHT}
+        height={height}
+        className="rounded-[var(--radius-xl)]"
+        emptyState={`No paper matches “${filter}”.`}
+      />
+      <Drawer
+        open={Boolean(detail)}
+        onOpenChange={(open) => !open && setDetailId(null)}
+        side="right"
+        ariaLabel={detail ? `Details for ${detail.title}` : "Paper details"}
+        className="w-[min(520px,100vw)]"
+      >
+        {detail && <PaperDetail paper={detail} />}
+      </Drawer>
     </div>
   );
 }

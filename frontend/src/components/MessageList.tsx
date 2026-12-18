@@ -11,7 +11,7 @@ import {
 import { MessageBubble, MessageBubbleContent } from "@/components/agents/message-bubble";
 import { StreamingResponse } from "@/components/agents/streaming-response";
 import { ToolApproval } from "@/components/agents/tool-approval";
-import { ThinkingShimmer } from "@/components/agents/loading-states";
+import { AgentProgress } from "@/components/agents/loading-states";
 import { CITATION_MARKER as MARKER, useApp } from "../store";
 import { ToolCards } from "./ToolCards";
 import type { Claim, Message } from "../types";
@@ -221,10 +221,7 @@ function Thinking() {
       </MessageAvatar>
       <MessageContent>
         <div className="flex w-full flex-col gap-3" role="status" aria-live="polite">
-          <p className="flex items-baseline gap-2 text-sm">
-            <ThinkingShimmer>{label}</ThinkingShimmer>
-            <span className="text-xs tabular-nums text-[var(--muted-foreground)]">{seconds}s</span>
-          </p>
+          <AgentProgress label={label} elapsedSeconds={seconds} />
           <ToolCards tools={tools} />
         </div>
       </MessageContent>

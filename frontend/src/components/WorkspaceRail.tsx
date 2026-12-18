@@ -1,5 +1,5 @@
-import { Info, TriangleAlert } from "lucide-react";
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense } from "react";
+import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "@/components/motion/alert";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/motion/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
@@ -19,46 +19,26 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "compare", label: "Compare" },
 ];
 
-function Banner({ tone, icon, children }: { tone: "error" | "info"; icon: ReactNode; children: ReactNode }) {
-  return (
-    <div
-      className={cn(
-        "mb-2 flex shrink-0 items-start gap-2 rounded-[var(--radius-lg)] border px-3 py-[9px]",
-        tone === "error"
-          ? "border-[var(--destructive)] bg-[var(--card)]"
-          : "border-[var(--border)] bg-[var(--secondary)]",
-      )}
-    >
-      {icon}
-      <span className="text-sm leading-relaxed text-[var(--foreground)]">{children}</span>
-    </div>
-  );
-}
-
 function StatusBanner({ status, detail }: { status: Run["search_status"]; detail?: string }) {
-  const info = <Info className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]" />;
-  if (status === "search_error")
-    return (
-      <Banner
-        tone="error"
-        icon={<TriangleAlert className="h-4 w-4 shrink-0 text-[var(--destructive)]" />}
-      >
-        Search temporarily failed. Retry the question — no papers were returned.
-      </Banner>
-    );
-  if (status === "partial_results")
-    return (
-      <Banner tone="info" icon={info}>
-        Some sources failed, so these results may be incomplete.{detail ? ` ${detail}` : ""}
-      </Banner>
-    );
-  if (status === "no_results")
-    return (
-      <Banner tone="info" icon={info}>
-        No papers found for this query.
-      </Banner>
-    );
-  return null;
+  if (status === "success") return null;
+  const copy = {
+    search_error: { variant: "destructive", title: "Search failed", text: "No papers came back. Ask again, or check the source errors below." },
+    partial_results: { variant: "warning", title: "Some sources failed", text: "These results may be incomplete." },
+    no_results: { variant: "info", title: "No papers found", text: "Try different keywords." },
+  } as const;
+  const c = copy[status];
+  return (
+    <Alert variant={c.variant} className="mb-2 shrink-0 rounded-[var(--radius-lg)] border border-[var(--border)]">
+      <AlertIcon />
+      <AlertContent>
+        <AlertTitle>{c.title}</AlertTitle>
+        <AlertDescription>
+          {c.text}
+          {detail ? ` ${detail}` : ""}
+        </AlertDescription>
+      </AlertContent>
+    </Alert>
+  );
 }
 
 function RunSelector() {
@@ -126,11 +106,18 @@ function RunStrip() {
         <div className={strip}>
           <span className="min-w-0 truncate tabular-nums">
             <strong className="font-normal text-[var(--foreground)]"><AnimatedNumber value={run.papers.length} duration={0.6} startOnView={false} /></strong>
-            <span> papers · </span>
-            <strong className="font-normal text-[var(--foreground)]"><AnimatedNumber value={run.nodes.length} duration={0.6} startOnView={false} /></strong>
-            <span> nodes · </span>
-            <strong className="font-normal text-[var(--foreground)]"><AnimatedNumber value={run.edges.length} duration={0.6} startOnView={false} /></strong>
-            <span> edges</span>
+            <span> papers</span>
+            {run.nodes.length > 0 ? (
+              <>
+                <span> · </span>
+                <strong className="font-normal text-[var(--foreground)]"><AnimatedNumber value={run.nodes.length} duration={0.6} startOnView={false} /></strong>
+                <span> nodes · </span>
+                <strong className="font-normal text-[var(--foreground)]"><AnimatedNumber value={run.edges.length} duration={0.6} startOnView={false} /></strong>
+                <span> edges</span>
+              </>
+            ) : (
+              <span> · no graph yet</span>
+            )}
           </span>
           <span className="shrink-0">{run.timestamp}</span>
         </div>

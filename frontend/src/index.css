@@ -177,15 +177,7 @@
     }
 }
 
-
-@font-face {
-  font-family: "GeistPixel";
-  src: url("/fonts/GeistPixel.woff2") format("woff2"),
-       url("/fonts/GeistPixel-Regular-VariableFont_ELSH.ttf") format("truetype");
-  font-weight: 100 900;
-  font-display: swap;
-}
-
+/* Geist Pixel comes from the @fontsource-variable/geist-pixel package (imported in main.tsx). */
 html,
 body,
 #root,
@@ -194,12 +186,12 @@ input,
 textarea,
 select,
 p, h1, h2, h3, h4, h5, h6, span, div, a, li, label, code, pre {
-  font-family: "GeistPixel", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+  font-family: "Geist Pixel Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     monospace !important;
 }
 
 * {
-  font-family: "GeistPixel", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+  font-family: "Geist Pixel Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     monospace !important;
 }
 
