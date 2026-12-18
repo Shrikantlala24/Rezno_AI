@@ -105,6 +105,14 @@ function useElapsed(since: number, active: boolean) {
   return Math.max(0, Math.round((now - since) / 1000));
 }
 
+const WEB_TOOLS = new Set(["web_search", "extract_webpages", "crawl_website"]);
+
+const APPROVAL_TITLES: Record<string, string> = {
+  "Live web search": "Search the live web?",
+  "Web page extract": "Read these web pages?",
+  "Site crawl": "Crawl this site?",
+};
+
 function AssistantBody({ message }: { message: Message }) {
   const retry = useApp((s) => s.retry);
   const resolve = useApp((s) => s.resolveApproval);
@@ -129,11 +137,11 @@ function AssistantBody({ message }: { message: Message }) {
     const a = message.approval;
     return (
       <div className="flex w-full flex-col gap-2">
-      <ToolCards tools={message.tools?.filter((t) => t.name !== "web_search")} />
+      <ToolCards tools={message.tools?.filter((t) => !WEB_TOOLS.has(t.name ?? ""))} />
       <ToolApproval
         tool={a.tool}
-        title="Search the live web?"
-        description="This question goes beyond the loaded papers. The agent can answer it from a web search, but the answer will not be grounded in retrieved papers."
+        title={APPROVAL_TITLES[a.tool] ?? "Use the web?"}
+        description="This goes beyond the loaded papers. The agent wants to use the web, and anything it finds will not be grounded in retrieved papers."
         parameters={[
           { id: "query", label: "Query", value: a.query },
           { id: "provider", label: "Provider", value: a.provider },

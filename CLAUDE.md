@@ -16,11 +16,15 @@ Vite/React/TypeScript SPA. See README.md for run instructions.
   `POST /api/agent` as SSE: `progress`, `tool` (step cards), `artifact` (a paper table), then `result` | `error`.
   Threads are saved server-side in `backend/data/rezno.db` (SQLite checkpointer); the browser only sends a `thread_id`.
   Tools return short rows to the model; full tables/graphs go to the UI as artifacts (`backend/artifacts.py`).
+- Web tools are Tavily-first (`backend/web_search.py`; `TAVILY_API_KEY` in `backend/.env`): `web_search`, `extract_webpages`
+  (read given URLs) and `crawl_website`, all in `backend/tools.py`. DuckDuckGo is only a last-resort search fallback. Each
+  call is approval-gated, repeats are refused, and a turn is capped at 6 web calls. One "Allow" covers the rest of that turn.
 - Live web search pauses the graph with `interrupt()`. The result carries an `approval`; the client answers with
   `resume: "allow" | "always" | "deny"` on the same thread. `backend/server.py` still has the old fixed-pipeline
   `/api/chat` for reference; the UI no longer uses it.
-- Paper sources: arXiv, Semantic Scholar, OpenAlex (`backend/sources.py`), merged and deduplicated. Set `S2_API_KEY`
-  (free) in `backend/.env`, otherwise Semantic Scholar rate-limits (HTTP 429) and the UI shows a banner.
+- Paper sources: arXiv, Semantic Scholar, OpenAlex (`backend/sources.py`), merged and deduplicated. All Semantic Scholar
+  calls go through `backend/s2.py` (x-api-key header from `S2_API_KEY`, exponential backoff, 1h cache). Without a key it
+  rate-limits (HTTP 429), retries once, and the UI shows a "failed" chip. The UI credits Semantic Scholar under the table (license).
 - beUI copies we patched (the installer skips files that already exist, so these survive re-installs): `motion/table`
   (`w-full` on the table, header height capped at 44px, tighter padding), `motion/alert` (success/warning use the
   `--success`/`--warning` tokens, not raw palette colors), `agents/agent-code` (loads shiki lazily so it stays out of

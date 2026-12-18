@@ -279,6 +279,7 @@ export function PapersTab() {
     [run?.papers, needle],
   );
   const years = useMemo(() => yearSeries(run?.papers ?? []), [run?.papers]);
+  const dataFrom = useMemo(() => [...new Set((run?.papers ?? []).flatMap((p) => p.sources ?? []))], [run?.papers]);
   const height = useTableHeight(rows.length);
 
   const columns = useMemo<TableColumn<Paper>[]>(
@@ -442,6 +443,24 @@ export function PapersTab() {
         className="rounded-[var(--radius-xl)]"
         emptyState={`No paper matches “${filter}”.`}
       />
+      {dataFrom.length > 0 && (
+        <p className="mt-3 text-xs text-[var(--muted-foreground)]">
+          Paper data from{" "}
+          {dataFrom.map((name, i) => (
+            <span key={name}>
+              {i > 0 && (i === dataFrom.length - 1 ? " and " : ", ")}
+              {name === "Semantic Scholar" ? (
+                <a href="https://www.semanticscholar.org" target="_blank" rel="noreferrer" className="text-[var(--link)] hover:underline">
+                  Semantic Scholar
+                </a>
+              ) : (
+                name
+              )}
+            </span>
+          ))}
+          .
+        </p>
+      )}
       <Drawer
         open={Boolean(detail)}
         onOpenChange={(open) => !open && setDetailId(null)}
