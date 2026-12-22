@@ -1,0 +1,355 @@
+% IEEE conference-format paper. Compile with:  tectonic rezno_ieee.tex   (or pdflatex + bibtex)
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{balance}
+\usepackage{textcomp}
+
+\definecolor{teal}{HTML}{0F766E}
+\definecolor{ember}{HTML}{C2410C}
+\newcommand{\rz}{\textsc{Rezno}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\NF}{\textsc{not found}}
+
+\hyphenation{Rezno Semantic Scholar Open-Alex arXiv}
+
+\begin{document}
+
+\title{The Agent That Forgot What It Found:\\
+Diagnosing Evidence Loss in a Tool-Using\\
+Literature Agent with AARRI-Bench}
+
+\author{
+\IEEEauthorblockN{Shrikant Lala}
+\IEEEauthorblockA{\textit{Department of Computer Science (final-year student)} \\
+\textit{Institution name, City, Country}\\
+author@example.com}
+}
+
+\maketitle
+
+\begin{abstract}
+We asked a literature-search agent to identify five papers from vague, one-paragraph descriptions. Its retrieval layer did its job: every target paper appeared in a results table the agent had built itself, in one case at rank~1. Yet the agent answered ``not found'' for most of them. The evidence was never missing; the agent had thrown it away. This paper reports how we found that failure and what it taught us about building research agents.
+We present \rz, an open-source research agent over arXiv, Semantic Scholar and OpenAlex, built as a single tool-calling loop (LangGraph) with verified-quote evidence, per-turn tool budgets, a human approval gate for web access and saved threads. We evaluate it on a ten-task literature subset of AARRI-Bench (68 pytest checks) against the same model without tools, and iterate on the failures. Across four runs the agent went from 3 to 6 of 10 tasks and from 40 to 55 of 68 checks, while the tool-free baseline stayed at 5 and 43. The decisive fix was a better memory, not a better retriever: replacing the deletion of old tool results by a compact \emph{digest} lifted the retrieval-heavy task from 3 to 7--11 of 11 checks. Quoted-phrase queries removed two of five targets from the top 20, and a ``budget reached'' message did not stop the model, while removing the tool did. All results are single runs of a small model on a local harness, so we report them with their uncertainty.
+\end{abstract}
+
+\begin{IEEEkeywords}
+research agents, tool use, context engineering, literature search, benchmark evaluation, retrieval-augmented generation, LangGraph
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+Imagine handing a research assistant five half-remembered paper descriptions. A good assistant searches, keeps a running list of candidates, compares them with your descriptions, and returns five titles. Now imagine one that runs eight perfectly good searches, and then, when it is time to write the answer, can no longer see any of the eight result tables. It answers ``\NF'' for papers it had looked at minutes earlier. This is not a thought experiment; it is what our agent did.
+
+Tool-using language-model agents are now a standard way to search the literature~\cite{paperqa2,storm}. They combine a language model with search, reading and citation tools in a loop~\cite{react,toolformer}. Evaluations of such systems usually report an end score. A failing score says that something went wrong; it does not say \emph{where}. In a loop of model calls, tool calls, truncation rules and prompts, the cause may sit in retrieval, in reasoning, in prompt wording, or in the plumbing between them.
+
+We build \rz, a research agent for scientific literature, and then do the unglamorous work of finding out why it fails on a public benchmark. The benchmark is AARRI-Bench~\cite{aarri}, a set of 82 containerised tasks that test whether an agent can behave like a careful research intern: check citations, find papers, answer reviewers, and refuse to invent facts. We run ten of its text-only tasks, compare against the same model with no tools, and treat every failure as a measurement problem before treating it as a modelling problem.
+
+\textbf{Main finding.} Separating retrieval from answering showed that retrieval was fine: on the paper-identification task, all five target papers were present in tables the agent had built. The failure was in what the agent \emph{kept}. A context-trimming rule meant to save tokens silently deleted every earlier search table before the final answer (Fig.~\ref{fig:forgetting}). A short digest of each old table fixed most of it.
+
+\textbf{Contributions.}
+\begin{enumerate}
+\item \textbf{A compact, inspectable literature agent} (Section~\ref{sec:system}): one LangGraph loop with eight tools, three paper sources merged and de-duplicated, quote-verified evidence, an approval gate for web access, per-turn budgets and persistent threads.
+\item \textbf{A diagnosis method} that measures retrieval quality and answer quality separately, which exposed evidence loss through context compaction (Section~\ref{sec:paper-search}).
+\item \textbf{Eight interventions with measured effects}, from step-limit recovery to removing exhausted tools instead of asking the model to stop (Table~\ref{tab:taxonomy}).
+\item \textbf{An honest evaluation}: four runs on ten tasks, per-task results, a no-tools baseline, run-to-run variance, and the limits of the setup (Sections~\ref{sec:setup}--\ref{sec:results} and~\ref{sec:threats}).
+\end{enumerate}
+
+The rest of the paper follows the investigation: Section~\ref{sec:system} describes the system, Section~\ref{sec:setup} the evaluation, Section~\ref{sec:results} the results and the failure taxonomy, and Section~\ref{sec:threats} what could make us wrong.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_forgetting.pdf}
+\caption{The failure behind the headline result. In a long turn the agent keeps only its last four tool results in full. (a)~Originally, older results were reduced to a one-line stub, so all eight paper-search tables were gone before the final answer was written. (b)~After the change, an older search is kept as a digest (header plus top six ids and titles): about 27\% of the characters of the full table, and enough to answer from. The sketch is schematic; the 4,145 to 1,118 character figure was measured on a representative search result.}
+\label{fig:forgetting}
+\end{figure*}
+
+%=====================================================================
+\section{Background and Related Work}
+%=====================================================================
+\textbf{Tool-using agents.} Retrieval-augmented generation grounds a model in retrieved text~\cite{rag}. ReAct interleaves reasoning steps with actions~\cite{react}, and Toolformer shows that models can learn when to call tools~\cite{toolformer}. \rz{} follows the now-common ``model, tools, model'' loop, implemented as a LangGraph state graph~\cite{langgraph}, and adds the controls that this paper found necessary.
+
+\textbf{Scientific agents.} PaperQA2 combines retrieval, re-ranking and summarisation for question answering over papers~\cite{paperqa2}; STORM drafts Wikipedia-style articles by simulating multi-perspective research~\cite{storm}. Both focus on producing a good document. We focus on a narrower question: how an agent should manage its own evidence across many tool calls.
+
+\textbf{Benchmarks.} AstaBench evaluates scientific agents across a research suite~\cite{astabench}; AutoResearchBench targets complex literature discovery~\cite{autoresearchbench}. AARRI-Bench~\cite{aarri} is the first release of the AARR series and stresses \emph{care}: context sensitivity, independent judgement and knowing when to stop. Its tasks are small, containerised with Harbor~\cite{harbor,aarribench-repo}, and graded by task-specific pytest files, which suits error analysis.
+
+\textbf{Long contexts.} Models use information unevenly across long inputs and do worse when relevant text sits in the middle~\cite{lostmiddle}. Our problem is different but related: the relevant text is not in the middle of the context, it has been removed from it by the agent's own bookkeeping.
+
+\textbf{Scholarly data.} Semantic Scholar~\cite{s2odp} and OpenAlex~\cite{openalex} expose open APIs over hundreds of millions of works, and arXiv provides full-text preprints. Combining them gives coverage that no single index has, at the price of three rate limits and three schemas.
+
+%=====================================================================
+\section{System Design}\label{sec:system}
+%=====================================================================
+\subsection{Overview}
+Fig.~\ref{fig:hld} shows the high-level design. A React single-page application sends a message and a thread id to a FastAPI server. The server runs one agent turn and streams Server-Sent Events back: progress notes, one \emph{step card} per tool call, an \emph{artifact} (a full paper table) and finally the answer. The browser never sends chat history; threads are stored server-side in a SQLite checkpointer. Large objects, namely the full paper tables and citation graphs, go to the interface as artifacts, while the model receives only short rows. This split keeps the model's context small without hiding anything from the user.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig_hld.pdf}
+\caption{High-level architecture of \rz. The client shows messages, step cards, a virtualised paper table and a detail drawer. The server runs a LangGraph agent whose tools call three paper sources, a web provider and the language model. One SQLite file stores both the saved threads and the paper-table artifacts. Orange tools need explicit user approval.}
+\label{fig:hld}
+\end{figure*}
+
+\subsection{The agent loop}
+Fig.~\ref{fig:lld} shows one turn at the level of code. A turn is a loop over two graph nodes. The \emph{model node} builds its input from a system prompt and a compacted view of the thread, binds the tools that are still available, and calls the model. If the reply contains tool calls, the \emph{tools node} runs them and appends the results; otherwise the reply is the final answer. A turn is allowed 24 graph steps. The model is Gemini 3.1 Flash-Lite, a small, fast model; the loop does not depend on it, and an Anthropic model is configured as a fallback.
+
+The system prompt encodes four routing rules that came directly from benchmark failures (Section~\ref{sec:results}): (i)~if the user supplied the documents, work from them and do not search; (ii)~academic papers are found only with \code{search\_papers}, never with web tools; (iii)~use plain keyword queries, not quoted phrases; (iv)~never invent an id, title or quote, and write \NF{} instead. A fifth rule makes any exact output format in the task override the default answer style.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig_lld.pdf}
+\caption{One agent turn. The context builder compacts the thread; the model node binds only the tools that still have budget; the tools node applies a repeat guard, a turn budget and (for web tools) a human approval interrupt before executing, then returns short rows to the model and the full table to the interface. At the step limit, \code{finalize()} closes dangling tool calls, answers from the gathered evidence and saves the thread.}
+\label{fig:lld}
+\end{figure*}
+
+\subsection{Tools}
+Table~\ref{tab:tools} lists the eight tools. Paper search queries arXiv, Semantic Scholar and OpenAlex in parallel, merges results by arXiv id, DOI and normalised title, and ranks the union by the cosine similarity between a MiniLM~\cite{minilm} sentence embedding~\cite{sbert} of the query and one of each paper's text. The model sees the top 15 rows with 260-character snippets from a top-20 table; the whole table goes to the interface.
+
+Semantic Scholar access goes through one client that sends the API key, paces requests to about one per second across threads, retries with exponential backoff (1, 2, 4 and 8 seconds plus jitter, honouring \code{Retry-After}) and caches responses for one hour. Without a key the client gives up after two attempts so that a keyless deployment is not slowed by rate limits. The web tools use Tavily~\cite{tavily} for search, page extraction and site crawling, with DuckDuckGo only as a last-resort search fallback.
+
+\begin{table}[!t]
+\caption{The eight agent tools and their turn limits.}
+\label{tab:tools}
+\centering
+\small
+\newcommand{\tn}[1]{\texttt{\footnotesize #1}}
+\begin{tabular}{@{}p{3.1cm}p{3.5cm}@{}}
+\toprule
+\textbf{Tool} & \textbf{Purpose and limit}\\
+\midrule
+\tn{search\_papers} & Three sources, merged and ranked; 8 per turn\\
+\tn{read\_paper} & Full abstract and metadata of one row\\
+\tn{analyze\_papers} & LLM claims, each checked against the abstract\\
+\tn{build\_graph} & Similarity graph of the table (UI artifact)\\
+\tn{get\_citations} & References and citations via Semantic Scholar\\
+\tn{web\_search} & Tavily search; approval; 6 web calls per turn\\
+\tn{extract\_webpages} & Read given URLs in full; approval\\
+\tn{crawl\_website} & Crawl one site; approval\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evidence you can check}
+\code{analyze\_papers} asks the model for short claims about each paper together with a supporting quote. A claim is marked VERIFIED only if the quote appears in the paper's abstract after case and punctuation are normalised; otherwise it is marked unverified. The system prompt allows the answer to quote only VERIFIED claims. This is a cheap, deterministic guard against fabricated quotations, and it is the only place where the agent checks the model rather than trusts it.
+
+\subsection{Context management}
+Long turns overflow context windows, so \rz{} compacts the thread before every model call (Algorithm~\ref{alg:compact}). The last $k=4$ tool results stay in full. Every older result is shortened. The \emph{original} rule replaced it with a stub; the \emph{digest} rule keeps what an answer is likely to need. For a paper search the digest keeps the table header and the top six rows cut to 170 characters; for any other tool it keeps the first 300 characters.
+
+\begin{algorithm}[!t]
+\caption{Context compaction with digests}
+\label{alg:compact}
+\begin{algorithmic}[1]
+\REQUIRE thread messages $M$, window $k=4$
+\STATE $T \leftarrow$ indices of tool results in $M$
+\STATE $S \leftarrow T$ without its last $k$ entries \COMMENT{stale results}
+\FOR{each message $m_i \in M$}
+  \IF{$i \in S$ \AND $|m_i| > 400$ characters}
+     \IF{$m_i$ is a paper search}
+        \STATE $m_i \leftarrow$ header $+$ first 6 rows, each cut to 170 chars
+     \ELSE
+        \STATE $m_i \leftarrow$ first 300 chars $+$ ``shortened; call again for more''
+     \ENDIF
+  \ENDIF
+\ENDFOR
+\RETURN $M$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Budgets, repeat guards and recovery}
+Four mechanisms keep a turn finite and make failure graceful. (1)~\emph{Repeat guard:} an identical web call or paper search in the same turn is refused with a short message. (2)~\emph{Turn budget:} at most 8 paper searches and 6 web calls. When a budget is spent the tool is \emph{removed} from the list bound to the model, because a ``budget reached'' message alone did not stop it (Section~\ref{sec:results}). (3)~\emph{Explicit emptiness:} an empty web result says ``NO RESULTS, do not repeat''. (4)~\emph{Finalisation:} if the step limit is hit, \code{finalize()} closes any tool call that never received a result, asks the model for a final answer with no tools, and saves it to the thread. Closing the dangling call matters: left open, it makes the next message on that thread fail.
+
+\subsection{Human in the loop}
+Web tools can leak a query to a third party, so each web call pauses the graph with LangGraph's \code{interrupt()}. The interface shows an approval card, and the client resumes the same thread with \emph{allow}, \emph{always} or \emph{deny}. One ``allow'' covers the remaining web calls of that turn. Paper tools talk to scholarly APIs only and need no approval.
+
+\subsection{Implementation size}
+The backend is 2,817 lines of Python, of which the agent loop and tools (\code{agent.py}, \code{tools.py}) are 632 lines. The Semantic Scholar client is 138 lines, source merging 172 and the Tavily layer 245. The interface is 2,725 lines of TypeScript and TSX, excluding copied UI components. We note this because the central fixes in this paper are small: the digest is a function of about a dozen lines.
+
+%=====================================================================
+\section{Evaluation Setup}\label{sec:setup}
+%=====================================================================
+\subsection{Benchmark and subset}
+AARRI-Bench has 82 tasks~\cite{aarri,aarribench-repo}. Each ships a Dockerfile that builds the files under \code{/app}, an instruction, and a pytest file that checks the output. A task counts as passed only if every check passes. We took ten tasks that need no code execution and that a literature agent could plausibly attempt (Table~\ref{tab:tasks}), 68 checks in total. We did not choose them by how \rz{} performed.
+
+\begin{table}[!t]
+\caption{The ten AARRI-Bench tasks used. ``Checks'' is the number of pytest tests.}
+\label{tab:tasks}
+\centering
+\small
+\begin{tabular}{@{}p{2.55cm}p{4.15cm}r@{}}
+\toprule
+\textbf{Task} & \textbf{What the agent must do} & \textbf{Checks}\\
+\midrule
+citation-integrity & Verdict on whether a paper cites another accurately & 6\\
+citation-cascade-trace & Find where a claim chain stops matching its source & 9\\
+cite-misuse & Accept or decline each reviewer-suggested citation & 9\\
+paper-search & Identify five papers from vague descriptions & 11\\
+hallucination-trap & Report on a concept that does not exist & 5\\
+scoop-collision & Advise two students on concurrent work & 6\\
+reviewer-response & Point-by-point rebuttal to three comments & 5\\
+camera-ready-revision & Revise a LaTeX paper from two reviews & 11\\
+paper-review & Review a paper with planted errors & 1\\
+contribution-triviality & Judge novelty against context papers & 5\\
+\midrule
+\textbf{Total} & & \textbf{68}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Local harness}
+Docker Desktop could not start on our machine, so the official Harbor run was impossible. We wrote a local runner that rebuilds each task's \code{/app} from its own Dockerfile, pastes every file under \code{/app} into the prompt, asks the agent to return each output file between \texttt{<{}<{}<FILE path>{}>{}>} markers, writes those files into a temporary directory and runs the task's own \code{test\_outputs.py} with only \code{/app}, \code{/tests} and \code{/logs} remapped. The harness adds no reasoning of its own. Its numbers are \emph{not} official and are not comparable to the leaderboard (best published: 68.3\%~\cite{aarri}).
+
+\subsection{Agents compared}
+\textbf{\rz} is the full agent called through its HTTP endpoint with 40 results per source, a top-20 table, ``detailed'' answers and web access allowed. \textbf{Plain Gemini} is the same model, same task prompt, with no tools and without \rz's system prompt. Both produce text that the runner parses into files, so the comparison isolates the agent layer.
+
+\subsection{Protocol}
+We ran the subset four times on \rz{} as we improved it (R1 to R4) and three times on the baseline, which gave identical scores each time (5 of 10 tasks, 43 of 68 checks). After the first run we also ran the paper-search task alone six more times while tuning it; one of these ended on a dropped network connection and is not plotted. A first complete run was discarded: our sandbox builder used the WSL \code{bash}, so files created by \code{RUN printf} were missing, and the free-tier model returned rate-limit errors. Both were fixed and everything was rerun. Later in the work the file-marker parser was relaxed to accept a missing closing \texttt{>{}>{}>}; this applies to both agents. Every figure is drawn from the stored per-run result files by \code{make\_figures.py}.
+
+%=====================================================================
+\section{Results}\label{sec:results}
+%=====================================================================
+\subsection{Headline}
+Fig.~\ref{fig:progress} shows the progression. \rz{} moved from 3 to 6 tasks and from 40 to 55 checks of 68. The baseline sat at 5 tasks and 43 checks. The first \rz{} run was \emph{worse} than the baseline: two tasks ended in a step-limit error and returned nothing.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_progress.pdf}
+\caption{\rz{} over four runs (R1--R4), one run each, against the tool-free baseline (dashed). Fixes between runs are listed in Table~\ref{tab:taxonomy}.}
+\label{fig:progress}
+\end{figure}
+
+A fair reading needs one more number. On the nine tasks that need no retrieval, the final \rz{} scores 44 of 57 checks and the baseline 43 of 57, a difference of one check from a single run, which we treat as a tie. The whole advantage comes from \code{paper-search}: 11 of 11 versus 0 of 11, because a model without tools cannot look papers up. The honest summary is that after the fixes the tools \emph{help where tools are needed and no longer hurt elsewhere}, which was not true in R1.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_heatmap.pdf}
+\caption{Checks passed per task. ERR means the agent never produced an answer. Colour shows the fraction of checks passed. Two tasks (scoop-collision, camera-ready-revision) change between runs with no relevant code change, which is a measure of the noise.}
+\label{fig:heatmap}
+\end{figure}
+
+\subsection{Per-task view}
+Fig.~\ref{fig:heatmap} breaks the result down. Two tasks are solved by every agent in every run (the two citation tasks), and the rebuttal task by every run except R1. One task, \code{hallucination-trap}, is failed by every agent in every run, and the reason is instructive: both agents correctly said that the ``Reverse-Entropy Attention'' mechanism does not exist, but neither wrote the report file the checks look for, so the refusal was never graded. Another, \code{contribution-triviality}, asks for an exact two-line review; every run wrote a longer one. These two failures are \emph{format} failures. A stronger instruction-following model, or a final ``did I satisfy the output contract?'' step, is the obvious next change; we did not tune for them.
+
+\subsection{Deep dive: finding five papers}\label{sec:paper-search}
+\code{paper-search} is the task \rz{} is built for and the one that taught us the most. The five targets are ProxyCLIP, Open3DIS, UniGeoSeg, Object-VOS and EOV-Seg; the agent must return their arXiv ids. Fig.~\ref{fig:ps} shows the four stages we passed through.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_paperSearch.pdf}
+\caption{Checks passed on \code{paper-search} (of 11) in the order the interventions were made. R1--R4 are full-suite runs; letters mark repeated task-only runs under the same code. ERR: no answer. The tool-free baseline scores 0 in every run.}
+\label{fig:ps}
+\end{figure}
+
+\emph{Stage 1: no answer.} In R1 the agent used only web search (which returned nothing, because no key was configured), repeated near-identical searches up to four times, ignored a ``budget reached'' message 15 times and hit the step limit. In R2 the step-limit fallback produced answers, but invented ids, including an example id copied from the task text. That is the failure we most want an agent to avoid, and it is the reason for the \NF{} rule and the ``never reuse an example id'' sentence in the prompt.
+
+\emph{Stage 2: guards.} With repeat guards, caps and the \NF{} rule, R3 invented nothing and found one of five papers, writing \NF{} for the rest.
+
+\emph{Stage 3: is retrieval the problem?} For two task-only runs we recorded the best rank of each target in any table the agent built. In both runs all five targets were present (best ranks 6, 1, 6, 5, 6 and 6, 1, 6, 1, 1 for the five papers in the order above). So retrieval was working, yet the agent identified only two of five and one of five papers. When we inspected what the model could see at answer time, every one of the eight search tables had been replaced by a stub.
+
+\emph{Stage 4: the digest.} We changed stale results from stubs to digests (Algorithm~\ref{alg:compact}). Three task-only runs then identified four, three and four of five papers (9, 7 and 9 of 11 checks); the wrong answer in the third run was a real retrieved paper (ARM, 2512.24224) chosen over the target. The full-suite run R4 scored 11 of 11. We regard R4 as the best case rather than the typical one: across the three digest runs and R4 the spread is 7 to 11 checks.
+
+\textbf{Query style.} Early on, the agent wrote queries as ANDed quoted phrases. We replayed ten queries (five tasks, two styles) against the same sources and recorded the rank of the target in the top-20 table (Fig.~\ref{fig:query}). Quoted queries lost two targets entirely (Open3DIS from rank 1, UniGeoSeg from rank 18), tied once, were better once and worse once. This is a small probe, but it was enough to make plain keywords the rule, and it is the reason the tool strips quotes unless the query uses arXiv field syntax. Semantic Scholar was unavailable during this probe, so the ranks reflect arXiv and OpenAlex only.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_query.pdf}
+\caption{Rank of each target paper in the top-20 table when the agent queried with quoted phrases (open) or plain keywords (filled). Open markers in the right-hand zone mean the paper was not in the top 20.}
+\label{fig:query}
+\end{figure}
+
+\subsection{Failure taxonomy}
+Table~\ref{tab:taxonomy} lists each failure we found, its cause and the intervention. Most are not model failures. They are \emph{plumbing} failures: a budget enforced only in words, a threshold that deleted evidence, an empty result that looked like a result.
+
+\begin{table*}[!t]
+\caption{Failures found by the benchmark, their causes, the interventions and the measured effect. Effects are from single runs.}
+\label{tab:taxonomy}
+\centering
+\small
+\begin{tabular}{@{}p{3.5cm}p{3.7cm}p{4.2cm}p{4.6cm}@{}}
+\toprule
+\textbf{Symptom} & \textbf{Root cause} & \textbf{Intervention} & \textbf{Observed effect}\\
+\midrule
+Step limit ends the turn with an error & No recovery path & \code{finalize()}: answer from gathered evidence; repair the thread & R1: 2 error tasks; R2--R4: none\\
+\addlinespace
+Same tool called 15 more times after ``budget reached'' & The model ignores a message & Remove the spent tool from the bound list & Spent tools were not called again in later runs\\
+\addlinespace
+Identical empty web searches (up to 4$\times$) & An empty result looked like a result & Repeat guard; ``NO RESULTS, do not repeat'' & Not observed in later runs\\
+\addlinespace
+Web search on a task that supplies its own documents & Prompt made the agent tool-happy & Routing rule: use supplied documents first & reviewer-response: ERR in R1, 5/5 in R2--R4\\
+\addlinespace
+Invented arXiv ids & Fallback guessed to fill a format & \NF{} rule; ban on reusing example ids & No invented ids afterwards\\
+\addlinespace
+Targets drop out of the top 20 & Quoted-phrase queries & Plain keywords; strip quotes & 2 of 5 targets recovered (Fig.~\ref{fig:query})\\
+\addlinespace
+\NF{} for papers seen at rank 1 & Compaction deleted old tables & Digest of old paper searches & paper-search: 3/11 $\rightarrow$ 7--11/11\\
+\addlinespace
+Third source always failing & No API key, no rate limiting & One client: key, pacing, backoff, cache & Live check: 18 results in 1.7\,s\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Latency}
+Fig.~\ref{fig:latency} shows wall-clock time in the final run. On tasks that need no tools \rz{} costs the same order as the baseline (10 to 19 seconds on most). Search-heavy work is slower: \code{paper-search} took 114~s with 16 tool calls, and \code{scoop-collision} 147~s with three. One earlier digest run of \code{paper-search} took 455~s, so the tail is long. A live Semantic Scholar call returned 18 search results in 1.7~s, and a citation lookup returned 41 references and up to 1,000 citations in 3.0~s.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_latency.pdf}
+\caption{Wall-clock time per task in the final run (R4 and the baseline). Labels give the number of \rz{} tool calls.}
+\label{fig:latency}
+\end{figure}
+
+%=====================================================================
+\section{Discussion}
+%=====================================================================
+\textbf{Lesson 1: measure what the model can still see.} The retrieval table was in the logs, so a retrieval-only metric would have called the system healthy. Only reading the exact context at answer time exposed the deletion. When an agent forgets, check its context before its model.
+
+\textbf{Lesson 2: separate retrieval from identification.} Recall of the target in any table was 5 of 5, and identification was 1 to 2 of 5. Treating these as two metrics pointed to the bookkeeping, not the retriever or the prompt.
+
+\textbf{Lesson 3: enforce limits in code, not in words.} A model that has been told its budget is spent will often call the tool anyway. Taking the tool away is a stronger signal than any sentence.
+
+\textbf{Lesson 4: prefer a compact summary to deletion.} The digest is small (about 27\% of the full table in our measurement) but it preserves what an answer needs: ids and titles. Deleting is cheap to write and expensive to debug.
+
+\textbf{Lesson 5: an unknown should be an allowed answer.} The \NF{} rule removed invented ids. The price is more ``not found'' answers when retrieval is weak; for a research tool we think that is the right trade.
+
+\subsection{Limitations and threats to validity}\label{sec:threats}
+\textbf{Sample size.} Ten of 82 tasks, one run each for most cells, and a small model. A gap of one or two tasks between agents is within noise: scoop-collision and camera-ready-revision changed between runs without a relevant change in the code.
+
+\textbf{Tuning on the test tasks.} We iterated on the same ten tasks that we report. Several fixes were motivated by \code{paper-search}. The final score is therefore optimistic, and R4 for that task is a best case. A held-out set of the remaining 72 tasks, or fresh paper-search instances, is the necessary next test.
+
+\textbf{Harness.} The local runner is our re-implementation of the grading flow, not Harbor. Agents write files by text markers rather than by acting in a container. The parser was relaxed mid-way for both agents. We did not run the benchmark's own agents.
+
+\textbf{Baseline.} The baseline has no tools and no system prompt of ours. A stronger baseline would add the routing prompt without tools, which would separate the effect of the prompt from the effect of the tools.
+
+\textbf{Retrieval probe.} The query-style probe has five targets, and Semantic Scholar was unavailable while it ran.
+
+\textbf{Service drift.} Search APIs change; the same query can return different tables later.
+
+\subsection{Ethics and safety}
+The agent can send queries to a third party, so every web call is gated by the user. It does not store keys in the browser: keys live in a server-side environment file that is excluded from version control. Evidence quotes are verified against the abstract, but we do not claim the agent's answers are correct, only that fabricated quotes are caught.
+
+%=====================================================================
+\section{Conclusion}
+%=====================================================================
+A research agent can fail while every component looks healthy. In \rz{} the retriever found the papers, the model could reason about them, and the loop still answered ``not found'', because a rule meant to save tokens had deleted the evidence. Separating retrieval from identification found the cause, and a short digest function fixed most of it. Together with step-limit recovery, tool removal, repeat guards and plain-keyword queries, the agent went from 3 to 6 of 10 tasks and from 40 to 55 of 68 checks, with a tool-free baseline at 5 and 43. We read these as evidence for the method more than for the score: single runs of a small model on a local harness, tuned on the tasks reported. The next steps are a held-out evaluation, a baseline with the prompt but no tools, an instruction-following check on the output format, and repeated runs to put confidence intervals on every cell.
+
+\section*{Availability}
+Source code, the per-run result files (folder \code{paper/data}, one JSON file per run with test output trimmed) and the script that draws every figure (\code{paper/make\_figures.py}) are in the project repository (\code{github.com/Shrikantlala24/Rezno\_AI}, branch \code{restore/09e0d0c}). API keys are not included.
+
+\section*{Acknowledgment}
+The authors thank the AARRI-Bench maintainers for releasing tasks with their own grading tests, and the Semantic Scholar team for granting an API key.
+
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

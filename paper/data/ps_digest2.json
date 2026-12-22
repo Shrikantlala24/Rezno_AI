@@ -1,0 +1,130 @@
+[
+ {
+  "agent": "rezno",
+  "task": "paper-search",
+  "meta": {
+   "agent": "rezno",
+   "thread": "aarri-3aa43d0177",
+   "tools": [
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Read paper",
+     "detail": "EOV-Seg: Efficient Open-Vocabulary Panoptic Segmentation",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Read paper",
+     "detail": "Open3DIS: Open-Vocabulary 3D Instance Segmentation with 2D Mask Guidan",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Read paper",
+     "detail": "Putting the Object Back into Video Object Segmentation",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    }
+   ],
+   "answer_chars": 870,
+   "attempts": 1
+  },
+  "files_written": [
+   "/app/results.md"
+  ],
+  "answer_chars": 870,
+  "reward": 0,
+  "passed": 7,
+  "failed": 4,
+  "failures": [
+   {
+    "test": "test_title_correct[paper_1]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_title_correct[paper_3]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_arxiv_correct[paper_1]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_arxiv_correct[paper_3]",
+    "why": "AssertionEr..."
+   }
+  ],
+  "seconds": 169
+ }
+]

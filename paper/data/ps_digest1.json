@@ -1,0 +1,112 @@
+[
+ {
+  "agent": "rezno",
+  "task": "paper-search",
+  "meta": {
+   "agent": "rezno",
+   "thread": "aarri-87d6a136c5",
+   "tools": [
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Read paper",
+     "detail": "EOV-Seg: Efficient Open-Vocabulary Panoptic Segmentation",
+     "status": "done"
+    },
+    {
+     "label": "Read paper",
+     "detail": "ARM: A Learnable, Plug-and-Play Module for CLIP-based Open-vocabulary ",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Read paper",
+     "detail": "TerraScope: Pixel-Grounded Visual Reasoning for Earth Observation",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Read paper",
+     "detail": "Putting the Object Back into Video Object Segmentation",
+     "status": "done"
+    },
+    {
+     "label": "Read paper",
+     "detail": "EOV-Seg: Efficient Open-Vocabulary Panoptic Segmentation",
+     "status": "done"
+    },
+    {
+     "label": "Read paper",
+     "detail": "Open3DIS: Open-Vocabulary 3D Instance Segmentation with 2D Mask Guidan",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "17 papers",
+     "status": "done"
+    },
+    {
+     "label": "Read paper",
+     "detail": "UniGeoSeg: Towards Unified Open-World Segmentation for Geospatial Scen",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    }
+   ],
+   "answer_chars": 518,
+   "attempts": 1
+  },
+  "files_written": [
+   "/app/results.md"
+  ],
+  "answer_chars": 518,
+  "reward": 0,
+  "passed": 9,
+  "failed": 2,
+  "failures": [
+   {
+    "test": "test_title_correct[paper_1]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_arxiv_correct[paper_1]",
+    "why": "AssertionEr..."
+   }
+  ],
+  "seconds": 455
+ }
+]

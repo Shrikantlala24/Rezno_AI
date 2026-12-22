@@ -1,0 +1,133 @@
+[
+ {
+  "agent": "rezno",
+  "task": "paper-search",
+  "meta": {
+   "agent": "rezno",
+   "thread": "aarri-aa27238855",
+   "tools": [
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Analyzed papers",
+     "detail": "3/3 claims verified",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched the web",
+     "detail": "5 results via Tavily \u00b7 2 credits",
+     "status": "done"
+    },
+    {
+     "label": "Searched the web",
+     "detail": "5 results via Tavily \u00b7 2 credits",
+     "status": "done"
+    },
+    {
+     "label": "Searched the web",
+     "detail": "5 results via Tavily \u00b7 2 credits",
+     "status": "done"
+    },
+    {
+     "label": "Searched the web",
+     "detail": "5 results via Tavily \u00b7 2 credits",
+     "status": "done"
+    },
+    {
+     "label": "Searched the web",
+     "detail": "5 results via Tavily \u00b7 2 credits",
+     "status": "done"
+    }
+   ],
+   "answer_chars": 803,
+   "attempts": 1
+  },
+  "files_written": [
+   "/app/results.md"
+  ],
+  "answer_chars": 803,
+  "reward": 0,
+  "passed": 5,
+  "failed": 6,
+  "failures": [
+   {
+    "test": "test_title_correct[paper_2]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_title_correct[paper_4]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_title_correct[paper_5]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_arxiv_correct[paper_2]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_arxiv_correct[paper_4]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_arxiv_correct[paper_5]",
+    "why": "AssertionEr..."
+   }
+  ],
+  "seconds": 131
+ }
+]

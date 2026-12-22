@@ -1,0 +1,147 @@
+[
+ {
+  "agent": "rezno",
+  "task": "paper-search",
+  "meta": {
+   "agent": "rezno",
+   "thread": "aarri-fc9f0a9ff8",
+   "tools": [
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "20 papers",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "repeat skipped",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched papers",
+     "detail": "budget reached",
+     "status": "done"
+    },
+    {
+     "label": "Searched the web",
+     "detail": "5 results via Tavily \u00b7 2 credits",
+     "status": "done"
+    },
+    {
+     "label": "Searched the web",
+     "detail": "5 results via Tavily \u00b7 2 credits",
+     "status": "done"
+    },
+    {
+     "label": "Searched the web",
+     "detail": "5 results via Tavily \u00b7 2 credits",
+     "status": "done"
+    },
+    {
+     "label": "Searched the web",
+     "detail": "5 results via Tavily \u00b7 2 credits",
+     "status": "done"
+    }
+   ],
+   "answer_chars": 995,
+   "attempts": 1
+  },
+  "files_written": [
+   "/app/results.md"
+  ],
+  "answer_chars": 995,
+  "reward": 0,
+  "passed": 4,
+  "failed": 7,
+  "failures": [
+   {
+    "test": "test_title_correct[paper_1]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_title_correct[paper_3]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_title_correct[paper_5]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_arxiv_correct[paper_1]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_arxiv_correct[paper_2]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_arxiv_correct[paper_3]",
+    "why": "AssertionEr..."
+   },
+   {
+    "test": "test_arxiv_correct[paper_5]",
+    "why": "AssertionEr..."
+   }
+  ],
+  "seconds": 121
+ }
+]
